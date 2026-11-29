@@ -68,7 +68,7 @@ A widget that failed is a card with a `destructive` outline and wash, an icon, t
 
 ## Lists
 
-On its own page a GitHub list fills the window and never makes the page scroll: it shows the rows that fit, with their count and the page controls under them. In a grid, the card scrolls.
+On its own page a GitHub list fills the window and never makes the page scroll: it asks for 50 entries, whatever its `limit`, and shows the rows that fit, with their count and the page controls under them. In a grid, the card scrolls.
 
 ## Feedback
 

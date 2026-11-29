@@ -13,9 +13,13 @@ describe("listsOf", () => {
       ["releases", "releases"],
     ]);
   });
-  it("keeps each widget as the file wrote it", () => {
-    const page = widgets("github.issues", "github.releases");
-    expect(listsOf(page).map((list) => list.widget)).toEqual(page);
+  it("keeps each widget as the file wrote it, but asks for the most a list may hold", () => {
+    const page = [{ type: "github.issues", state: "all" }, { type: "github.releases", limit: 5 }];
+    expect(listsOf(page).map((list) => list.widget)).toEqual([
+      { type: "github.issues", state: "all", limit: 50 },
+      { type: "github.releases", limit: 50 },
+    ]);
+    expect(page[1]).toEqual({ type: "github.releases", limit: 5 });
   });
   it.each([[[]], [["github.issues"]], [["github.issues", "kpi"]], [["kpi", "line"]]])("splits nothing for %j", (types) => {
     expect(listsOf(widgets(...types))).toEqual([]);
