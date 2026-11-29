@@ -38,8 +38,8 @@ describe("AdminView", () => {
       },
     });
     expect(screen.getByText("org:acme")).toBeInTheDocument();
-    expect(screen.getByText("acme/web · hide")).toBeInTheDocument();
-    expect(screen.getByText("acme/api · restrict_to · team:acme/devs")).toBeInTheDocument();
+    expect(screen.getByText("acme/web · Hide")).toBeInTheDocument();
+    expect(screen.getByText("acme/api · Restrict to · team:acme/devs")).toBeInTheDocument();
     expect(screen.getByText("Active key: k2. Still on another key: 3.")).toBeInTheDocument();
     const forms = (action: string) => container.querySelectorAll(`form:has(input[name=action][value=${action}])`);
     expect(forms("allow_remove")).toHaveLength(1);

@@ -48,6 +48,8 @@ The values live in [`src/app/globals.css`](../src/app/globals.css), light and da
 
 Always a word with the colour, and an icon where the state stands alone (see the `status` and `kpi` widgets).
 
+A badge shows words, never a code: `in_progress` reads "In progress", in GitHub lists and in a table's `badge` column. The API and MCP keep the raw value.
+
 GitHub activity badges:
 
 | Colour | States |

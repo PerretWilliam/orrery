@@ -25,7 +25,7 @@ describe("GitHub widgets", () => {
     expect(screen.getAllByRole("link")).toHaveLength(1);
     expect(screen.getByText("ada")).toBeInTheDocument();
     expect(screen.getByText("Jan 5, 2026")).toBeInTheDocument();
-    expect(screen.getByText("closed")).toBeInTheDocument();
+    expect(screen.getByText("Closed")).toBeInTheDocument();
     expect(screen.getByText("#3 No date")).toBeInTheDocument();
   });
   const first = () => screen.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[0].textContent?.split(" ")[0]);
@@ -50,6 +50,13 @@ describe("GitHub widgets", () => {
     expect(screen.getByText("1 row")).toBeInTheDocument();
     fireEvent.change(box, { target: { value: "zzz" } });
     expect(screen.getByText("No row matches your search.")).toBeInTheDocument();
+  });
+  it("write states in words, sorted and searched as shown, a state they do not know included", () => {
+    wrap(<WorkflowRuns widget={{ type: "github.workflow_runs" } as never} data={["in_progress", "timed_out", "prerelease", "brand_new_state"].map((state, i) => ({ ...items[0], key: `#${i + 1}`, state }))} />);
+    for (const text of ["In progress", "Timed out", "Pre-release", "Brand new state"]) expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.queryByText(/_/)).toBeNull();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "timed out" } });
+    expect(first()).toEqual(["#2"]);
   });
   it("draw the list without a title when the file gives none", () => {
     wrap(<PullRequests widget={{ type: "github.pull_requests" } as never} data={items} />);

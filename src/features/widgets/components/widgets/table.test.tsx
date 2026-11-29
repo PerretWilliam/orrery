@@ -41,7 +41,7 @@ describe("Table widget", () => {
     expect(screen.getByText("1,500")).toBeInTheDocument();
     expect(screen.getByText("Jan 5, 2026")).toBeInTheDocument();
     expect(screen.getByText("not a date")).toBeInTheDocument();
-    expect(screen.getByText("banned").getAttribute("data-slot")).toBe("badge");
+    expect(screen.getByText("Banned").getAttribute("data-slot")).toBe("badge");
     expect(screen.getByText("<b>Bob</b>")).toBeInTheDocument();
     expect(container.querySelector("b")).toBeNull();
     expect(screen.getByText("3 rows")).toBeInTheDocument();
