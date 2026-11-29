@@ -22,5 +22,13 @@ const TONES = new Map<string, Tone>([
 /** What a GitHub state means, for its colour. Closed, draft, cancelled, skipped and anything unknown stay neutral. */
 export const toneOf = (state: string): Tone => TONES.get(state) ?? "neutral";
 
+/** The GitHub states the catalog names (`Widgets.states`). */
+export const STATES = [
+  "open", "closed", "merged", "draft", "released", "prerelease", "queued", "requested", "waiting", "pending", "in_progress",
+  "completed", "action_required", "success", "failure", "neutral", "cancelled", "skipped", "timed_out", "stale",
+  "startup_failure", "unknown",
+] as const;
+export const isKnownState = (state: string): state is (typeof STATES)[number] => (STATES as readonly string[]).includes(state);
+
 /** A link only when it stays on github.com over https; anything else is plain text. */
 export const safeGithubUrl = (url: string): string | null => (url.startsWith("https://github.com/") ? url : null);

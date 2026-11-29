@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import type { ActivityItem } from "@/features/repos/domain/activity";
-import { activityItems, safeGithubUrl, toneOf, type Tone } from "../domain/activity";
+import { activityItems, isKnownState, safeGithubUrl, toneOf, type Tone } from "../domain/activity";
+import { words } from "../domain/words";
 import { SortHead, TableSearch, tableConfig } from "./data-table";
 import { WidgetEmpty } from "./widget-states";
 
@@ -82,9 +83,14 @@ export function ActivityList({ title, data }: { title: string | undefined; data:
             ) : null;
           },
         }),
-        helper.accessor("state", { id: "state", sortFn: "text", cell: (info) => <Badge variant={BADGE[toneOf(info.getValue())]}>{info.getValue()}</Badge> }),
+        // Sorted and searched by the words shown, coloured by what GitHub said.
+        helper.accessor((item) => (isKnownState(item.state) ? t(`states.${item.state}`) : words(item.state)), {
+          id: "state",
+          sortFn: "text",
+          cell: (info) => <Badge variant={BADGE[toneOf(info.row.original.state)]}>{info.getValue()}</Badge>,
+        }),
       ]),
-    [format],
+    [format, t],
   );
   const table = useTable({
     features: listConfig,

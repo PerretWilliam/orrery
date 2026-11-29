@@ -95,7 +95,7 @@ export function AdminView({ overview, audit, saved, error }: Props) {
         <ul className="flex flex-col gap-2">
           {overview.rules.map(({ project, rule }) => {
             const subject = rule.effect === "restrict_to" ? `${rule.subject.kind}:${rule.subject.value}` : "";
-            return <Entry key={`${project}:${rule.effect}:${subject}`} action="rule_remove" value={project} label={`${project} · ${rule.effect}${subject && ` · ${subject}`}`} extra={{ effect: rule.effect, subject }} />;
+            return <Entry key={`${project}:${rule.effect}:${subject}`} action="rule_remove" value={project} label={`${project} · ${t(rule.effect === "hide" ? "ruleHide" : "ruleRestrict")}${subject && ` · ${subject}`}`} extra={{ effect: rule.effect, subject }} />;
           })}
         </ul>
         <form method="post" action={ACTION} className="flex flex-wrap items-end gap-2">

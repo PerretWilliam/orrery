@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { columnId, tableRows, type CellValue, type TableRow as Row } from "../../domain/table";
 import type { WidgetProps } from "../../domain/types";
+import { words } from "../../domain/words";
 import { SortHead, TableSearch, tableConfig } from "../data-table";
 import { WidgetEmpty } from "../widget-states";
 
@@ -29,7 +30,8 @@ export default function TableWidget({ widget, data }: WidgetProps<"table">) {
   const columns = useMemo(
     () =>
       helper.columns(widget.columns.map((column, i) =>
-        helper.accessor((row) => row[columnId(i)] ?? undefined, {
+        // A badge is sorted and searched by the words shown.
+        helper.accessor((row) => shown(row[columnId(i)], column.format), {
           id: columnId(i),
           header: column.header,
           sortFn: column.format === "number" ? "basic" : "text",
@@ -118,6 +120,12 @@ function PadRow({ height, span }: { height: number; span: number }) {
       <TableCell colSpan={span} className="p-0" />
     </TableRow>
   );
+}
+
+/** A cell's value as the table holds it: a badge written as code reads as words. */
+function shown(value: CellValue, kind: "text" | "number" | "date" | "badge") {
+  if (kind === "badge" && typeof value === "string") return words(value);
+  return value ?? undefined;
 }
 
 function renderCell(value: CellValue, kind: "text" | "number" | "date" | "badge", format: ReturnType<typeof useFormatter>) {
