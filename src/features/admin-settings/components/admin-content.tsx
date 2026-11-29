@@ -2,7 +2,6 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getAudit } from "@/features/audit/server/runtime";
 import { currentViewer } from "@/features/auth/server/runtime";
-import { settingsPage } from "@/features/settings/components/settings-page";
 import { ADMIN_ERRORS, type AdminErrorCode } from "../domain/admin";
 import { getAdminSettings } from "../server/runtime";
 import { AdminView } from "./admin-view";
@@ -18,9 +17,5 @@ export async function AdminContent({ searchParams }: { searchParams: Query }) {
   if (!overview) notFound();
   const audit = await getAudit().list(viewer.login, { limit: 50 });
 
-  return settingsPage(
-    viewer,
-    "admin",
-    <AdminView overview={overview} audit={audit ?? []} saved={saved === "1"} error={error !== undefined && Object.hasOwn(ADMIN_ERRORS, error) ? (error as AdminErrorCode) : null} />,
-  );
+  return <AdminView overview={overview} audit={audit ?? []} saved={saved === "1"} error={error !== undefined && Object.hasOwn(ADMIN_ERRORS, error) ? (error as AdminErrorCode) : null} />;
 }

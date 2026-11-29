@@ -20,19 +20,19 @@ const shapeOf = (type: string): keyof typeof SHAPES => {
   return type === "table" || type.startsWith("github.") ? "rows" : "text";
 };
 
-/** Shown while a widget's data is on its way. */
-export function WidgetLoading({ type }: { type: string }) {
+/** Shown while a widget's data is on its way: its heading when it has one, blocks for what is not read yet. */
+export function WidgetLoading({ type, title }: { type: string; title?: string }) {
   const t = useTranslations("Widgets");
   const shape = shapeOf(type);
   return (
     <Card className="h-full" aria-busy="true" aria-label={t("loading")} data-shape={shape}>
-      <CardHeader>
-        <Skeleton className="h-4 w-1/3" />
-      </CardHeader>
+      <CardHeader>{title ? <CardTitle>{title}</CardTitle> : <Skeleton className="h-4 w-1/3" />}</CardHeader>
       <CardContent className="flex flex-1 flex-col gap-3">
         {SHAPES[shape].map((block, index) => (
           <Skeleton key={index} className={block} />
         ))}
+        {/* A list on its own page is as tall as the window: more rows, so that it looks like the table to come. */}
+        {shape === "rows" ? Array.from({ length: 8 }, (_, index) => <Skeleton key={`more-${index}`} className="hidden h-5 w-full in-data-[layout=single]:block" />) : null}
       </CardContent>
     </Card>
   );

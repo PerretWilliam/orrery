@@ -1,9 +1,9 @@
 import { useTranslations } from "next-intl";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /** What loads is announced once, by name; the blocks themselves say nothing. */
-function Loading({ className, children }: { className: string; children: React.ReactNode }) {
+export function Loading({ className, children }: { className: string; children: React.ReactNode }) {
   const t = useTranslations("Widgets");
   return (
     <div role="status" aria-busy="true" aria-label={t("loading")} className={className}>
@@ -46,14 +46,24 @@ export function ProjectSkeleton() {
   );
 }
 
-/** A settings page: the title, the line under it, then its cards. */
-export function SettingsSkeleton() {
+/**
+ * A settings page before its data is read: what is already known is written (its heading, the titles of its cards), and
+ * only what is not is a block. `null` is a card, or a heading, that cannot be named yet.
+ */
+export function CardsLoading({ heading, intro, section = false, cards }: { heading: string | null; intro?: string; section?: boolean; cards: readonly (string | null)[] }) {
   return (
-    <Loading className="flex w-full max-w-4xl flex-col gap-6">
-      <Skeleton className="h-8 w-40" />
-      <Skeleton className="h-7 w-72" />
-      <CardSkeleton body="h-20 w-full" />
-      <CardSkeleton body="h-32 w-full" />
+    <Loading className="flex flex-col gap-4">
+      {/* A section of the general settings has a smaller heading than a page of its own. */}
+      {heading === null ? <Skeleton className={section ? "h-7 w-48" : "h-8 w-48"} /> : <p className={`${section ? "text-lg" : "text-2xl"} font-semibold tracking-tight`}>{heading}</p>}
+      {intro ? <p className="text-sm text-muted-foreground">{intro}</p> : null}
+      {cards.map((title, index) => (
+        <Card key={index}>
+          <CardHeader>{title === null ? <Skeleton className="h-4 w-1/3" /> : <CardTitle>{title}</CardTitle>}</CardHeader>
+          <CardContent>
+            <Skeleton className="h-20 w-full" />
+          </CardContent>
+        </Card>
+      ))}
     </Loading>
   );
 }

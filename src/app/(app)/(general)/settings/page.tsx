@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 import { AppearanceContent } from "@/features/settings/components/appearance-content";
-import { SettingsSkeleton } from "@/features/repos/components/skeletons";
+import { AppearanceView } from "@/features/settings/components/appearance-view";
 
 export default function SettingsPage() {
+  // Nothing on this section is read from anywhere: it is shown while the session is checked.
   return (
-    <Suspense fallback={<SettingsSkeleton />}>
+    <Suspense fallback={<AppearanceView />}>
       <AppearanceContent />
     </Suspense>
   );
