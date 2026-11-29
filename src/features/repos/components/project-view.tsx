@@ -16,7 +16,9 @@ export function ProjectView({ project, page, list }: { project: Project; page: P
   const target = project.config && { id: project.id, owner: project.owner, name: project.name, config: project.config };
   const widgets = list ? [list] : (page?.widgets ?? []);
   return (
-    <div className="contents" style={accentStyle(project.color)}>
+    // A list's own page is as tall as the window (less the padding, and the top bar of a phone): its table pages instead
+    // of the page scrolling.
+    <div className={list ? "flex h-[calc(100dvh-6rem)] min-h-96 flex-col gap-6 md:h-[calc(100dvh-3rem)]" : "contents"} style={accentStyle(project.color)}>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{project.title}</h1>
         <span className="text-sm text-muted-foreground">

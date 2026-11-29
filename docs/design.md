@@ -66,6 +66,10 @@ A widget that failed is a card with a `destructive` outline and wash, an icon, t
 
 [`src/app/icon.svg`](../src/app/icon.svg): an orrery whose arms are Git branches. The sun and its orbit on a pedestal, each branch ending in a commit that is also a planet: the code and what turns around it. White on the light-mode `primary` (`#6a3cf0`), the same in both modes. A project colour never changes it.
 
+## Lists
+
+On its own page a GitHub list fills the window and never makes the page scroll: it shows the rows that fit, with their count and the page controls under them. In a grid, the card scrolls.
+
 ## Feedback
 
 A form that worked says so in a toast (bottom right, [Ding](https://ding.yusufcengiz.dev)) painted with the tokens above. A failure stays on the page, with its code and fix: it must still be there when the reader gets to it.
