@@ -43,10 +43,10 @@ pages:
   - id: activity
     title: Activity
     widgets:
-      - { type: github.issues, title: Issues, state: all }
-      - { type: github.pull_requests, title: Pull requests, state: all }
-      - { type: github.workflow_runs, title: Workflow runs, branch: main }
-      - { type: github.releases, title: Releases, limit: 5 }
+      - { type: github.issues, title: Issues, state: all, limit: 50 }
+      - { type: github.pull_requests, title: Pull requests, state: all, limit: 50 }
+      - { type: github.workflow_runs, title: Workflow runs, branch: main, limit: 50 }
+      - { type: github.releases, title: Releases, limit: 50 }
   - id: states
     title: States
     widgets:
