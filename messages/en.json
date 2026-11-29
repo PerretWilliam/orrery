@@ -116,6 +116,9 @@
     "search": "Search rows",
     "noMatch": "No row matches your search.",
     "rows": "{count, plural, one {# row} other {# rows}}",
+    "page": "Page {page} of {pages}",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
     "sortBy": "Sort by {column}",
     "health": {
       "up": "Up",

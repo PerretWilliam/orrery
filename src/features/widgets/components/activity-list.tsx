@@ -1,9 +1,11 @@
 "use client";
 
-import { createColumnHelper, useTable } from "@tanstack/react-table";
+import { createColumnHelper, createPaginatedRowModel, rowPaginationFeature, tableFeatures, useTable } from "@tanstack/react-table";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import type { ActivityItem } from "@/features/repos/domain/activity";
@@ -15,9 +17,33 @@ const BADGE = { success: "success", warning: "warning", destructive: "destructiv
 /** The title takes the room left; author and date give way in a narrow card. */
 const CELL = { title: "w-full max-w-0 truncate", by: "hidden @xl:table-cell", at: "hidden @md:table-cell", state: "" };
 const LABELS = { title: "columns.title", by: "columns.author", at: "columns.updated", state: "columns.state" } as const;
-const helper = createColumnHelper<typeof tableConfig, ActivityItem>();
+const listConfig = tableFeatures({ ...tableConfig, rowPaginationFeature, paginatedRowModel: createPaginatedRowModel() });
+const helper = createColumnHelper<typeof listConfig, ActivityItem>();
 
-/** The table every GitHub widget shows, sortable and searchable. All of it is text; the link only on github.com. */
+/**
+ * On a list's own page, pages the table by the number of rows its box shows without scrolling, and says so. In a grid it
+ * does nothing: every row is there and the card scrolls. The box must not take its height from its rows.
+ */
+function useRowsThatFit(box: HTMLElement | null, setPageSize: (size: number) => void) {
+  const [paged, setPaged] = useState(false);
+  useEffect(() => {
+    if (!box?.closest('[data-layout="single"]')) return;
+    const observer = new ResizeObserver(() => {
+      if (!box.clientHeight) return; // a page that was left is hidden: it keeps its size
+      const [head, row] = ["thead", "tbody tr"].map((part) => box.querySelector(part)!.getBoundingClientRect().height);
+      setPageSize(Math.max(1, Math.floor((box.clientHeight - head) / row)));
+      setPaged(true);
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [box, setPageSize]);
+  return paged;
+}
+
+/**
+ * The table every GitHub widget shows, sortable and searchable, and paged on its own page. All of it is text; the link
+ * only on github.com.
+ */
 export function ActivityList({ title, data }: { title: string | undefined; data: unknown }) {
   "use no memo"; // TanStack Table hands back stable objects that mutate: the React Compiler would freeze their output.
   const t = useTranslations("Widgets");
@@ -60,9 +86,20 @@ export function ActivityList({ title, data }: { title: string | undefined; data:
       ]),
     [format],
   );
-  const table = useTable({ features: tableConfig, columns, data: items, globalFilterFn: "includesString", getColumnCanGlobalFilter: () => true });
+  const table = useTable({
+    features: listConfig,
+    columns,
+    data: items,
+    globalFilterFn: "includesString",
+    getColumnCanGlobalFilter: () => true,
+    initialState: { pagination: { pageIndex: 0, pageSize: Number.MAX_SAFE_INTEGER } },
+  });
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const paged = useRowsThatFit(box, table.setPageSize);
   if (items.length === 0) return <WidgetEmpty title={title} />;
   const rows = table.getRowModel().rows;
+  const pages = table.getPageCount();
+  const count = <p className="text-sm text-muted-foreground">{t("rows", { count: table.getPrePaginatedRowModel().rows.length })}</p>;
   return (
     <Card className="h-full">
       <CardHeader>
@@ -75,10 +112,10 @@ export function ActivityList({ title, data }: { title: string | undefined; data:
               table.setGlobalFilter(value);
             }}
           />
-          <p className="text-sm text-muted-foreground">{t("rows", { count: rows.length })}</p>
+          {paged ? null : count}
         </div>
       </CardHeader>
-      <CardContent className="@container min-h-0 flex-1 overflow-auto md:in-data-[layout=grid]:[contain:size]">
+      <CardContent ref={setBox} className="@container min-h-0 flex-1 overflow-auto in-data-[layout=single]:[contain:size] md:in-data-[layout=grid]:[contain:size]">
         <Table>
           <TableHeader>
             <TableRow>
@@ -102,7 +139,7 @@ export function ActivityList({ title, data }: { title: string | undefined; data:
               </TableRow>
             ) : (
               rows.map((row) => (
-                <TableRow key={row.id}>
+                <TableRow key={row.id} className="h-10">
                   {row.getAllCells().map((cell) => (
                     <TableCell key={cell.id} className={CELL[cell.column.id as keyof typeof CELL]}>
                       <table.FlexRender cell={cell} />
@@ -114,6 +151,22 @@ export function ActivityList({ title, data }: { title: string | undefined; data:
           </TableBody>
         </Table>
       </CardContent>
+      {paged ? (
+        <CardContent className="flex min-h-7 items-center justify-between gap-2">
+          {count}
+          {pages > 1 ? (
+            <div className="flex items-center gap-2">
+              <p className="text-sm text-muted-foreground tabular-nums">{t("page", { page: table.state.pagination.pageIndex + 1, pages })}</p>
+              <Button variant="outline" size="icon-sm" aria-label={t("previousPage")} disabled={!table.getCanPreviousPage()} onClick={() => table.previousPage()}>
+                <ChevronLeft aria-hidden />
+              </Button>
+              <Button variant="outline" size="icon-sm" aria-label={t("nextPage")} disabled={!table.getCanNextPage()} onClick={() => table.nextPage()}>
+                <ChevronRight aria-hidden />
+              </Button>
+            </div>
+          ) : null}
+        </CardContent>
+      ) : null}
     </Card>
   );
 }

@@ -9,7 +9,7 @@ import { WidgetCrashed, WidgetLoading } from "./widget-states";
 /**
  * The widgets of a page on a 12-column CSS grid, in the order of the file. Each widget has its own error boundary and
  * Suspense: it loads and fails on its own. Renderers come from the registry, only when needed. Below `md` the grid is one column.
- * `single` shows its one widget at full width, as tall as its content.
+ * `single` gives its one widget the whole width and the height that is left.
  */
 export function WidgetGrid({ project, widgets, single = false }: { project: WidgetProject; widgets: readonly Widget[]; single?: boolean }) {
   const t = useTranslations("Shell");
@@ -18,7 +18,7 @@ export function WidgetGrid({ project, widgets, single = false }: { project: Widg
   return (
     <ul
       data-layout={single ? "single" : "grid"}
-      className={single ? "flex flex-col" : "grid auto-rows-[minmax(3.5rem,auto)] grid-cols-1 gap-4 md:grid-cols-(--cols)"}
+      className={single ? "flex min-h-0 flex-1 flex-col" : "grid auto-rows-[minmax(3.5rem,auto)] grid-cols-1 gap-4 md:grid-cols-(--cols)"}
       style={{ "--cols": `repeat(${GRID_COLUMNS}, minmax(0, 1fr))` } as React.CSSProperties}
     >
       {placed.map(({ i, x, y, w, h, widget }) => {
@@ -26,7 +26,7 @@ export function WidgetGrid({ project, widgets, single = false }: { project: Widg
         return (
           <li
             key={i}
-            className={single ? "min-h-28" : "min-h-28 md:[grid-column:var(--col)] md:[grid-row:var(--row)]"}
+            className={single ? "min-h-0 flex-1" : "min-h-28 md:[grid-column:var(--col)] md:[grid-row:var(--row)]"}
             style={{ "--col": `${x + 1} / span ${w}`, "--row": `${y + 1} / span ${h}` } as React.CSSProperties}
           >
             <WidgetBoundary fallback={<WidgetCrashed title={title} />}>
