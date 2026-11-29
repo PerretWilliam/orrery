@@ -32,6 +32,8 @@
   --color-destructive: var(--destructive);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-ended: var(--ended);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -76,6 +78,8 @@
   --destructive: #b42323;
   --success: #087a08;
   --warning: #8a5a00;
+  --info: #1560b0;
+  --ended: #b0176a;
   --border: #e8e4f6;
   --input: #dcd6ef;
   --ring: #6a3cf0;
@@ -113,6 +117,8 @@
   --destructive: #ff7b7b;
   --success: #3fcf4a;
   --warning: #fab219;
+  --info: #62aefc;
+  --ended: #ff85c0;
   --border: #332f45;
   --input: #413c57;
   --ring: #a587ff;
@@ -152,5 +158,5 @@
   --tst-success: var(--success);
   --tst-error: var(--destructive);
   --tst-warning: var(--warning);
-  --tst-info: var(--primary);
+  --tst-info: var(--info);
 }

@@ -10,17 +10,18 @@ const isItem = (value: unknown): value is ActivityItem => {
 /** The items a GitHub widget was given. Re-checked here, so a malformed answer shows nothing rather than half a list. */
 export const activityItems = (data: unknown): ActivityItem[] => (Array.isArray(data) && data.every(isItem) ? data : []);
 
-export type Tone = "success" | "warning" | "destructive" | "done" | "neutral";
+export type Tone = "success" | "warning" | "destructive" | "done" | "ended" | "info";
 
 const TONES = new Map<string, Tone>([
   ...["open", "success", "released"].map((state) => [state, "success"] as const),
   ...["queued", "requested", "waiting", "pending", "in_progress", "action_required", "prerelease"].map((state) => [state, "warning"] as const),
   ...["failure", "timed_out", "startup_failure"].map((state) => [state, "destructive"] as const),
   ["merged", "done"],
+  ...["closed", "cancelled"].map((state) => [state, "ended"] as const),
 ]);
 
-/** What a GitHub state means, for its colour. Closed, draft, cancelled, skipped and anything unknown stay neutral. */
-export const toneOf = (state: string): Tone => TONES.get(state) ?? "neutral";
+/** What a GitHub state means, for its colour. Draft, skipped and anything unknown only inform: every state has a colour. */
+export const toneOf = (state: string): Tone => TONES.get(state) ?? "info";
 
 /** The GitHub states the catalog names (`Widgets.states`). */
 export const STATES = [

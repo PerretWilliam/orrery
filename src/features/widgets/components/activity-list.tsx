@@ -14,7 +14,7 @@ import { words } from "../domain/words";
 import { SortHead, TableSearch, tableConfig } from "./data-table";
 import { WidgetEmpty } from "./widget-states";
 
-const BADGE = { success: "success", warning: "warning", destructive: "destructive", done: "secondary", neutral: "outline" } as const satisfies Record<Tone, string>;
+const BADGE = { success: "success", warning: "warning", destructive: "destructive", done: "secondary", ended: "ended", info: "info" } as const satisfies Record<Tone, string>;
 /** The title takes the room left; author and date give way in a narrow card. */
 const CELL = { title: "w-full max-w-0 truncate", by: "hidden @xl:table-cell", at: "hidden @md:table-cell", state: "" };
 const LABELS = { title: "columns.title", by: "columns.author", at: "columns.updated", state: "columns.state" } as const;

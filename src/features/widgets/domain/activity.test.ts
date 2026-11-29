@@ -16,7 +16,8 @@ describe("toneOf", () => {
     ["warning", ["queued", "requested", "waiting", "pending", "in_progress", "action_required", "prerelease"]],
     ["destructive", ["failure", "timed_out", "startup_failure"]],
     ["done", ["merged"]],
-    ["neutral", ["closed", "draft", "cancelled", "skipped", "unknown", "", "constructor", "__proto__"]],
+    ["ended", ["closed", "cancelled"]],
+    ["info", ["draft", "skipped", "unknown", "", "constructor", "__proto__"]],
   ] as const)("is %s for its states", (tone, states) => {
     for (const state of states) expect(toneOf(state), state).toBe(tone);
   });
