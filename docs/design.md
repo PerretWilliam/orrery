@@ -29,6 +29,7 @@ The values live in [`src/app/globals.css`](../src/app/globals.css), light and da
 | `destructive` | `#b42323` | `#ff7b7b` |
 | `info` | `#1560b0` | `#62aefc` |
 | `ended` | `#b0176a` | `#ff85c0` |
+| `teal` | `#0a6a72` | `#3fd0d4` |
 
 ## Charts
 
@@ -65,7 +66,7 @@ GitHub activity badges:
 
 No badge is white or grey: each state has a colour, so a list reads at a glance.
 
-Badges from a source's own data (a `badge` table column) stay violet: the hub does not know what their words mean. A trend arrow stays neutral for the same reason: the hub does not know whether up is good.
+Badges from a source's own data (a `badge` table column) take the colour the `.hub.yml` gives each value (`colors`), violet otherwise: the hub does not know what their words mean, the file's author does. The names are `violet`, `blue` (`info`), `teal`, `pink` (`ended`), `green` (`success`), `orange` (`warning`) and `red` (`destructive`). A trend arrow stays neutral for the same reason: the hub does not know whether up is good.
 
 A widget that failed is a card with a `destructive` outline and wash, an icon, then what happened, how to fix it and the stable code. A widget with nothing to show stays neutral.
 

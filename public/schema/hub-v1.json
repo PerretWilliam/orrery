@@ -514,6 +514,32 @@
                               "date",
                               "badge"
                             ]
+                          },
+                          "colors": {
+                            "description": "Colour of each value of a `badge` column, the value written as the source sends it. A value left out is violet.",
+                            "examples": [
+                              {
+                                "active": "green",
+                                "banned": "red"
+                              }
+                            ],
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "maxLength": 200
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "enum": [
+                                "violet",
+                                "blue",
+                                "teal",
+                                "pink",
+                                "green",
+                                "orange",
+                                "red"
+                              ]
+                            }
                           }
                         },
                         "required": [

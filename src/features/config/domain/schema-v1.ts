@@ -121,26 +121,33 @@ const Donut = z.strictObject({
   value: itemPath("the slice value", "players"),
 });
 
+/** The colours a file may give a badge: names, so each one stays readable in both themes and nothing reaches the page as CSS. */
+const BADGE_COLORS = ["violet", "blue", "teal", "pink", "green", "orange", "red"] as const;
+
+const Column = z
+  .strictObject({
+    header: field(z.string().min(1).max(80), "Column title.", "Player"),
+    path: itemPath("the cell value", "name"),
+    format: field(
+      z.enum(["text", "number", "date", "badge"]).default("text"),
+      "How to render the cell. `badge` shows the value as a status badge.",
+      "text",
+    ),
+    colors: field(
+      z.record(z.string().max(200), z.enum(BADGE_COLORS)).optional(),
+      "Colour of each value of a `badge` column, the value written as the source sends it. A value left out is violet.",
+      { active: "green", banned: "red" },
+    ),
+  })
+  .refine((column) => column.colors === undefined || column.format === "badge", { path: ["colors"], message: "colors needs format: badge" });
+
 const Table = z.strictObject({
   type: field(z.literal("table"), "Sortable, searchable table.", "table"),
   title,
   source: sourceRef,
   path: listPath("data.players"),
   columns: field(
-    z
-      .array(
-        z.strictObject({
-          header: field(z.string().min(1).max(80), "Column title.", "Player"),
-          path: itemPath("the cell value", "name"),
-          format: field(
-            z.enum(["text", "number", "date", "badge"]).default("text"),
-            "How to render the cell. `badge` shows the value as a status badge.",
-            "text",
-          ),
-        }),
-      )
-      .min(1)
-      .max(20),
+    z.array(Column).min(1).max(20),
     "Columns, in display order.",
     [{ header: "Player", path: "name" }],
   ),

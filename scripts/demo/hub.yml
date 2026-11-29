@@ -39,7 +39,7 @@ pages:
           - { header: Player, path: name }
           - { header: Score, path: score, format: number }
           - { header: Joined, path: joined, format: date }
-          - { header: State, path: state, format: badge }
+          - { header: State, path: state, format: badge, colors: { active: green, idle: orange, banned: red } }
   - id: activity
     title: Activity
     widgets:
