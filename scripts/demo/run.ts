@@ -103,8 +103,12 @@ async function main() {
   const headers = { cookie: `orrery.session_token=${cookies.get("alice")}` };
   await until("the demo project", async () => (await (await fetch(`${APP}/p/acme/web/overview`, { headers })).text()).includes("Starfall"));
 
+  // Opened for you: the app's own address shows the sign-in page until this link has handed out the cookie.
+  const opener = process.platform === "darwin" ? "open" : "xdg-open";
+  spawn(opener, [`${SIDE}/login`], { stdio: "ignore" }).on("error", () => {}); // no browser: the link is printed below
+
   console.log(`
-Demo ready. Ctrl+C stops it and deletes its database.
+Demo ready, opening the dashboard in your browser. Ctrl+C stops it and deletes its database.
 
   Signed in as alice (admin of all)     ${SIDE}/login
   Signed in as bob (sees no project)    ${SIDE}/login?as=bob

@@ -68,7 +68,7 @@ Then open `/setup` and enter the setup token printed by `docker compose logs orr
 
 ## Try it locally
 
-Every screen, with a fake GitHub and demo data. Needs Node 24 and Docker; no GitHub App or `.env`.
+Every screen, with a fake GitHub and demo data. Needs Node 24 and Docker; no GitHub App or `.env`. Once ready, it opens your browser on the dashboard, already signed in.
 
 ```bash
 npm ci
