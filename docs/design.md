@@ -12,7 +12,7 @@ The values live in [`src/app/globals.css`](../src/app/globals.css), light and da
 | Action and navigation | `primary`, `ring` | Primary buttons, links, focus. Violet. |
 | Selection | `secondary`, `accent` | The active item: soft violet. |
 | Data | `chart-1` to `chart-5` | Charts only. |
-| State | `success`, `warning`, `destructive` | Up, degraded, down, alerts, errors. |
+| State | `success`, `warning`, `destructive`, `info`, `ended` | Up, degraded, down, alerts, errors, GitHub states. |
 | Brand | `brand`, `brand-deep`, `brand-foreground` | The sign-in panel only: `#6a3cf0` to `#3b1f9e` with white text, the same in both modes. |
 
 | Token | Light | Dark |
@@ -27,6 +27,8 @@ The values live in [`src/app/globals.css`](../src/app/globals.css), light and da
 | `success` | `#087a08` | `#3fcf4a` |
 | `warning` | `#8a5a00` | `#fab219` |
 | `destructive` | `#b42323` | `#ff7b7b` |
+| `info` | `#1560b0` | `#62aefc` |
+| `ended` | `#b0176a` | `#ff85c0` |
 
 ## Charts
 
@@ -58,7 +60,10 @@ GitHub activity badges:
 | `warning` | `queued`, `requested`, `waiting`, `pending`, `in_progress`, `action_required`, `prerelease` |
 | `destructive` | `failure`, `timed_out`, `startup_failure` |
 | `secondary` (violet) | `merged` |
-| outline (neutral) | `closed`, `draft`, `cancelled`, `skipped` and any other |
+| `ended` (pink) | `closed`, `cancelled` |
+| `info` (blue) | `draft`, `skipped` and any other |
+
+No badge is white or grey: each state has a colour, so a list reads at a glance.
 
 Badges from a source's own data (a `badge` table column) stay violet: the hub does not know what their words mean. A trend arrow stays neutral for the same reason: the hub does not know whether up is good.
 
