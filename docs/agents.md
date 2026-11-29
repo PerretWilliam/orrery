@@ -40,13 +40,19 @@ Rules:
 | `kpi` | `source`, `path`, `label`; optional `unit`, `trend`, `alert` |
 | `line`, `bar` | `source`, `path` (the array), `x`, `y` |
 | `donut` | `source`, `path` (the array), `name`, `value` |
-| `table` | `source`, `path` (the array), `columns` (`header`, `path`, `format`) |
+| `table` | `source`, `path` (the array), `columns` (`header`, `path`, `format`, and `colors` for a `badge`) |
 | `status` | `source`, `path`, `up`; optional `degraded` |
 | `cohort` | `source`, `path` (the array), `cohort`, `values` |
 | `markdown` | `content`, or `source` and `path` |
 | `github.issues`, `github.pull_requests` | optional `state`, `limit` |
 | `github.workflow_runs` | optional `branch`, `limit` |
 | `github.releases` | optional `limit` |
+
+A `badge` column takes the colour of each value from the file (`violet`, `blue`, `teal`, `pink`, `green`, `orange` or `red`), the value written as the source sends it. A value left out is violet.
+
+```yaml
+- { header: State, path: state, format: badge, colors: { active: green, idle: orange, banned: red } }
+```
 
 Every widget accepts an optional `title`. `limit` (10 by default, 50 at most) applies to a widget in a grid: on a page made only of GitHub lists, each list's own page asks for 50.
 

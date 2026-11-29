@@ -66,6 +66,16 @@ describe("ConfigV1 valid configs", () => {
     expect(ok(withSource({ url: "https://a.example/q?k=${KEY}", method: "POST", body: { query: "{ a }", n: [1, null] }, headers: { "X-Api-Key": "${K}" } })).success).toBe(true);
   });
 
+  it("accepts the colours of a badge column, by value", () => {
+    const column = { header: "H", path: "p", format: "badge", colors: { active: "green", "on hold": "orange" } };
+    const [table] = ConfigV1.parse(withWidgets({ type: "table", source: "s", path: "a", columns: [column] })).pages[0].widgets;
+    expect(table).toMatchObject({ columns: [column] });
+  });
+  it("rejects a colour that is not one of the names, and colours outside a badge column", () => {
+    const column = (over: object) => withWidgets({ type: "table", source: "s", path: "a", columns: [{ header: "H", path: "p", format: "badge", ...over }] });
+    for (const color of ["#ff0000", "url(https://evil.test/x)", "chartreuse", 7]) rejects(column({ colors: { active: color } }), "pages.0.widgets.0.columns.0.colors.active");
+    rejects(column({ format: "text", colors: { active: "green" } }), "pages.0.widgets.0.columns.0.colors");
+  });
   it("accepts one widget of every type", () => {
     const widgets = [
       kpi,

@@ -34,6 +34,7 @@
   --color-warning: var(--warning);
   --color-info: var(--info);
   --color-ended: var(--ended);
+  --color-teal: var(--teal);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -80,6 +81,7 @@
   --warning: #8a5a00;
   --info: #1560b0;
   --ended: #b0176a;
+  --teal: #0a6a72;
   --border: #e8e4f6;
   --input: #dcd6ef;
   --ring: #6a3cf0;
@@ -119,6 +121,7 @@
   --warning: #fab219;
   --info: #62aefc;
   --ended: #ff85c0;
+  --teal: #3fd0d4;
   --border: #332f45;
   --input: #413c57;
   --ring: #a587ff;

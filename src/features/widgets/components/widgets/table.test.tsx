@@ -46,6 +46,12 @@ describe("Table widget", () => {
     expect(container.querySelector("b")).toBeNull();
     expect(screen.getByText("3 rows")).toBeInTheDocument();
   });
+  it("colours each badge as the file says, by the source's own value, and leaves the others violet", () => {
+    const colored = [columns[0], { header: "State", path: "state", format: "badge", colors: { on_hold: "orange", active: "green", "7": "pink" } }];
+    show({ columns: colored }, { rows: ["on_hold", "active", 7, "On hold", "constructor", "__proto__"].map((state, i) => ({ name: `p${i}`, state })) });
+    const variants = screen.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[1].firstElementChild?.getAttribute("data-variant"));
+    expect(variants).toEqual(["warning", "success", "ended", "secondary", "secondary", "secondary"]);
+  });
   it("sorts by a column (numbers as numbers, biggest first), then flips, and puts empty cells last", () => {
     show({}, { rows });
     fireEvent.click(screen.getByRole("button", { name: "Sort by Score" }));

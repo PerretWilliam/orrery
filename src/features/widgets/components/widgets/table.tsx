@@ -16,6 +16,9 @@ import { WidgetEmpty } from "../widget-states";
 const ROW_HEIGHT = 40;
 const VIEWPORT = 384;
 const helper = createColumnHelper<typeof tableConfig, Row>();
+type Column = WidgetProps<"table">["widget"]["columns"][number];
+/** The badge style behind each colour name of the file. */
+const BADGE = { violet: "secondary", blue: "info", teal: "teal", pink: "ended", green: "success", orange: "warning", red: "destructive" } as const satisfies Record<NonNullable<Column["colors"]>[string], string>;
 
 /**
  * Rows from the source's list, sortable, searchable and virtualised (only the rows in view are in the page, so thousands
@@ -30,13 +33,13 @@ export default function TableWidget({ widget, data }: WidgetProps<"table">) {
   const columns = useMemo(
     () =>
       helper.columns(widget.columns.map((column, i) =>
-        // A badge is sorted and searched by the words shown.
+        // A badge is sorted and searched by the words shown, and coloured by what the source said.
         helper.accessor((row) => shown(row[columnId(i)], column.format), {
           id: columnId(i),
           header: column.header,
           sortFn: column.format === "number" ? "basic" : "text",
           sortUndefined: "last",
-          cell: (info) => renderCell(info.getValue() ?? null, column.format, format),
+          cell: (info) => renderCell(info.getValue() ?? null, column.format, format, colorOf(column, info.row.original[columnId(i)])),
         }),
       )),
     [widget.columns, format],
@@ -128,9 +131,14 @@ function shown(value: CellValue, kind: "text" | "number" | "date" | "badge") {
   return value ?? undefined;
 }
 
-function renderCell(value: CellValue, kind: "text" | "number" | "date" | "badge", format: ReturnType<typeof useFormatter>) {
+/** The colour the file gives this value of the column, violet when it gives none: the hub does not know what a source's words mean. */
+function colorOf({ colors }: Column, raw: CellValue) {
+  return colors && Object.hasOwn(colors, String(raw)) ? colors[String(raw)] : "violet";
+}
+
+function renderCell(value: CellValue, kind: "text" | "number" | "date" | "badge", format: ReturnType<typeof useFormatter>, color: keyof typeof BADGE) {
   if (value === null) return null;
-  if (kind === "badge") return <Badge variant="secondary">{String(value)}</Badge>;
+  if (kind === "badge") return <Badge variant={BADGE[color]}>{String(value)}</Badge>;
   if (kind === "number" && typeof value === "number") return <span className="tabular-nums">{format.number(value)}</span>;
   if (kind === "date") {
     const date = new Date(value);
