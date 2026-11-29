@@ -11,6 +11,13 @@ import { ProjectView } from "./project-view";
 
 const pathname = vi.hoisted(() => ({ value: null as string | null }));
 vi.mock("next/navigation", () => ({ usePathname: () => pathname.value }));
+const handed = vi.hoisted(() => ({ value: null as unknown }));
+vi.mock("./known-loading", () => ({
+  KnownProjects: ({ projects, children }: { projects: unknown; children: React.ReactNode }) => {
+    handed.value = projects;
+    return children;
+  },
+}));
 
 const show = (ui: ReactElement) =>
   render(
@@ -40,6 +47,17 @@ const projects = () => within(screen.getByRole("navigation", { name: "Projects" 
 const unfold = (name: RegExp) => fireEvent.click(projects().getByRole("button", { name }));
 
 describe("AppShell", () => {
+  it("tells the browser the titles and types of the widgets, never their sources or the rest of the file", () => {
+    const secret = ConfigV1.parse({
+      version: 1,
+      project: { name: "Starfall" },
+      sources: { private_stats: { url: "https://internal.example/stats", headers: { Authorization: "Bearer ${TOKEN_NAME}" } } },
+      pages: [{ id: "overview", title: "Overview", widgets: [{ type: "kpi", source: "private_stats", path: "hidden.path", label: "Players" }] }],
+    });
+    show(<AppShell viewer={viewer} projects={[project({ config: secret })]}>content</AppShell>);
+    expect(JSON.stringify(handed.value)).toContain('"widgets":[{"type":"kpi","title":"Players"}]');
+    expect(JSON.stringify(handed.value)).not.toMatch(/internal\.example|private_stats|hidden\.path|TOKEN_NAME/);
+  });
   it("lists the visible projects under GitHub and says which are private", () => {
     show(
       <AppShell viewer={viewer} projects={[project({ color: "#7c3aed", isPrivate: true }), project({ name: "api", title: "API" })]}>

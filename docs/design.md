@@ -88,7 +88,7 @@ A form that worked says so in a toast (bottom right, [Ding](https://ding.yusufce
 
 ## Loading
 
-What is the same on every visit is drawn at once (the sign-in panel, the sidebar once loaded). The rest is a skeleton shaped like what is coming, in the same place: never an empty screen. The sidebar stays while pages change.
+What is already known is written at once (the sign-in panel, the sidebar once loaded, a page's title, the titles of its cards, the general settings' title and links). Only what is still being read is a skeleton, shaped like what is coming, in the same place: never an empty screen. The sidebar stays while pages change. Nothing of a page behind an access check is named before the check, unless the sidebar already offers it to that user.
 
 The very first load of a signed-in screen is blocks only, brand included: a word or an image painted ahead of the page makes the page count as late (Lighthouse budget in CI).
 

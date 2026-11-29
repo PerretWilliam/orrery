@@ -13,6 +13,10 @@ describe("widget states", () => {
     show(<WidgetLoading type="kpi" />);
     expect(screen.getByLabelText("Loading…")).toHaveAttribute("aria-busy", "true");
   });
+  it("loading writes the heading of the card when the file gives one", () => {
+    show(<WidgetLoading type="table" title="<b>Top players</b>" />);
+    expect(screen.getByText("<b>Top players</b>")).toBeInTheDocument();
+  });
   it.each([["kpi", "value"], ["status", "value"], ["line", "chart"], ["bar", "chart"], ["donut", "chart"], ["cohort", "chart"], ["table", "rows"], ["github.issues", "rows"], ["markdown", "text"]])("a loading %s looks like %s", (type, shape) => {
     show(<WidgetLoading type={type} />);
     expect(screen.getByLabelText("Loading…")).toHaveAttribute("data-shape", shape);

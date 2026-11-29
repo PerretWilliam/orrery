@@ -6,6 +6,7 @@ import { WidgetBoundary } from "@/features/widgets/components/widget-boundary";
 import { PageFreshness } from "@/features/widgets/components/widget-frame";
 import { WidgetGrid } from "@/features/widgets/components/widget-grid";
 import type { Project } from "../server/projects";
+import { LIST_PAGE, ProjectHeader } from "./project-header";
 
 type Page = NonNullable<Project["config"]>["pages"][number];
 
@@ -16,15 +17,8 @@ export function ProjectView({ project, page, list }: { project: Project; page: P
   const target = project.config && { id: project.id, owner: project.owner, name: project.name, config: project.config };
   const widgets = list ? [list] : (page?.widgets ?? []);
   return (
-    // A list's own page is as tall as the window (less the padding, and the top bar of a phone): its table pages instead
-    // of the page scrolling.
-    <div className={list ? "flex h-[calc(100dvh-6rem)] min-h-96 flex-col gap-6 md:h-[calc(100dvh-3rem)]" : "contents"} style={accentStyle(project.color)}>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">{project.title}</h1>
-        <span className="text-sm text-muted-foreground">
-          {project.owner}/{project.name}
-        </span>
-        {project.archived ? <span className="rounded border px-1.5 text-xs">{t("archived")}</span> : null}
+    <div className={list ? LIST_PAGE : "contents"} style={accentStyle(project.color)}>
+      <ProjectHeader title={project.title} fullName={`${project.owner}/${project.name}`} archived={project.archived}>
         {target && widgets.length > 0 ? (
           <div className="ml-auto">
             <WidgetBoundary fallback={null}>
@@ -34,7 +28,7 @@ export function ProjectView({ project, page, list }: { project: Project; page: P
             </WidgetBoundary>
           </div>
         ) : null}
-      </div>
+      </ProjectHeader>
       {project.issues.length > 0 ? (
         <Alert variant="destructive">
           <AlertTitle>{t("issuesTitle")}</AlertTitle>

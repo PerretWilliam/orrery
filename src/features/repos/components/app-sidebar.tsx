@@ -29,8 +29,18 @@ import { UserMenu } from "@/features/auth/components/user-menu";
 import { currentEntry } from "../domain/nav";
 
 type Entry = { href: string; title: string };
-/** A page with `lists` unfolds into them instead of being a link. */
-export type ProjectLink = { href: string; title: string; color: string | null; isPrivate: boolean; pages: readonly (Entry & { lists: readonly Entry[] })[]; settingsHref: string | null };
+type KnownWidget = { type: string; title: string | undefined };
+/** A page with `lists` unfolds into them instead of being a link. The widgets are for what waits while a page is read. */
+export type ProjectLink = {
+  href: string;
+  title: string;
+  color: string | null;
+  fullName: string;
+  archived: boolean;
+  isPrivate: boolean;
+  pages: readonly (Entry & { widgets: readonly KnownWidget[]; lists: readonly (Entry & { widget: KnownWidget })[] })[];
+  settingsHref: string | null;
+};
 
 /** Folded until it holds the current page, then left as the user puts it. */
 function useUnfolded(holds: boolean) {
@@ -72,7 +82,7 @@ function ListsEntry({ page, current, onNavigate }: { page: Page } & Omit<ItemPro
       <CollapsibleContent>
         <SidebarMenuSub>
           {page.lists.map((list) => (
-            <SubEntry key={list.href} {...list} current={current} onNavigate={onNavigate} />
+            <SubEntry key={list.href} href={list.href} title={list.title} current={current} onNavigate={onNavigate} />
           ))}
         </SidebarMenuSub>
       </CollapsibleContent>
