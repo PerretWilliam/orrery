@@ -95,7 +95,7 @@ function ProjectItem({ project, current, onNavigate }: ItemProps) {
           <TooltipTrigger render={<span className="ml-auto text-muted-foreground" />}>
             <Icon role="img" aria-label={visibility} className="size-4" />
           </TooltipTrigger>
-          <TooltipContent side="right">{visibility}</TooltipContent>
+          <TooltipContent side="left">{visibility}</TooltipContent>
         </Tooltip>
         <ChevronRight aria-hidden className="transition-transform group-data-panel-open/project:rotate-90" />
       </CollapsibleTrigger>
