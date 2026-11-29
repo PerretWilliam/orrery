@@ -5,6 +5,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { resolve } from "node:path";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { instanceAllowedHosts } from "@/lib/db/schema";
@@ -80,6 +81,7 @@ async function main() {
       ORRERY_SIGNIN_ALLOWLIST: "",
       ORRERY_PUBLIC_URL: "",
       FAKE_HUB_YML: "scripts/demo/hub.yml",
+      FAKE_LISTS: resolve("scripts/demo/lists.cjs"),
       FAKE_HUB_ROLE: "admin", // alice may open the project settings
       NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require ./e2e/support/fake-github.cjs`,
     },
@@ -114,7 +116,7 @@ Demo ready, opening the dashboard in your browser. Ctrl+C stops it and deletes i
   Signed in as bob (sees no project)    ${SIDE}/login?as=bob
   Signed out                            ${SIDE}/logout
 
-Widgets and states: scripts/demo/hub.yml (restart to apply), scripts/demo/data.json (applied live).
+Widgets and states: scripts/demo/hub.yml and lists.cjs (restart to apply), scripts/demo/data.json (applied live).
 `);
 }
 

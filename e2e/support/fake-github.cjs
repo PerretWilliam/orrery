@@ -96,6 +96,9 @@ const LISTS = {
     })),
 };
 
+// `npm run demo` brings longer and more varied lists.
+const lists = process.env.FAKE_LISTS ? process.getBuiltinModule("node:module").createRequire(__filename)(process.env.FAKE_LISTS) : LISTS;
+
 const repository = (id, name) => ({
   id,
   name,
@@ -142,7 +145,7 @@ function answer(method, path, headers) {
       path,
     );
   if (method === "GET" && list)
-    return json(LISTS[list[1]](), 200, { etag: `"list-${list[1]}"` });
+    return json(lists[list[1]](), 200, { etag: `"list-${list[1]}"` });
   const member = /^\/orgs\/acme\/members\/([^/]+)$/.exec(path);
   if (method === "GET" && member)
     return empty(MEMBERS.includes(member[1]) ? 204 : 404);
