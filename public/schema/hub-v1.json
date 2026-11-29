@@ -791,7 +791,7 @@
                     },
                     "limit": {
                       "default": 10,
-                      "description": "Maximum number of items to show.",
+                      "description": "Maximum number of items to show. A list's own page always asks for 50.",
                       "examples": [
                         10
                       ],
@@ -840,7 +840,7 @@
                     },
                     "limit": {
                       "default": 10,
-                      "description": "Maximum number of items to show.",
+                      "description": "Maximum number of items to show. A list's own page always asks for 50.",
                       "examples": [
                         10
                       ],
@@ -885,7 +885,7 @@
                     },
                     "limit": {
                       "default": 10,
-                      "description": "Maximum number of items to show.",
+                      "description": "Maximum number of items to show. A list's own page always asks for 50.",
                       "examples": [
                         10
                       ],
@@ -921,7 +921,7 @@
                     },
                     "limit": {
                       "default": 10,
-                      "description": "Maximum number of items to show.",
+                      "description": "Maximum number of items to show. A list's own page always asks for 50.",
                       "examples": [
                         10
                       ],

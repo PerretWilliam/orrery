@@ -38,7 +38,7 @@ const isPlainHttpUrl = (value: string): boolean => {
 
 const sourceRef = field(z.string().regex(SOURCE_ID), "Id of a source declared under `sources`.", "game_stats");
 const title = field(z.string().min(1).max(120).optional(), "Heading shown above the widget.", "Daily active users");
-const limit = field(z.number().int().min(1).max(50).default(10), "Maximum number of items to show.", 10);
+const limit = field(z.number().int().min(1).max(LIMITS.maxListItems).default(10), `Maximum number of items to show. A list's own page always asks for ${LIMITS.maxListItems}.`, 10);
 const itemPath = (what: string, example: string) => jsonPath(`Path of ${what} inside each item.`, example);
 const listPath = (example: string) => jsonPath("Path of the array of items in the source response.", example);
 

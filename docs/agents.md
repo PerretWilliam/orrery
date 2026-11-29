@@ -48,7 +48,7 @@ Rules:
 | `github.workflow_runs` | optional `branch`, `limit` |
 | `github.releases` | optional `limit` |
 
-Every widget accepts an optional `title`.
+Every widget accepts an optional `title`. `limit` (10 by default, 50 at most) applies to a widget in a grid: on a page made only of GitHub lists, each list's own page asks for 50.
 
 ## Check your work
 
