@@ -2,7 +2,7 @@ import { getAccessPolicy } from "@/features/access/server/runtime";
 import { createRateLimiter } from "@/features/api/domain/rate-limit";
 import { getAudit } from "@/features/audit/server/runtime";
 import { currentViewer, getAuthContext } from "@/features/auth/server/runtime";
-import { getGitProvider } from "@/features/repos/server/runtime";
+import { getGitProvider, getWriteAccess } from "@/features/repos/server/runtime";
 import { baseUrlFrom } from "@/features/setup/domain/manifest";
 import { globalSingleton } from "@/lib/singleton";
 import { createIdempotency } from "../domain/idempotency";
@@ -19,8 +19,7 @@ export const getMutations = () =>
         return viewer && { userId: viewer.userId, login: viewer.login };
       },
       capabilities: (repo, login) => getAccessPolicy().capabilities(repo, login),
-      // ponytail: fails closed until the App's write permission check lands (#74), then `getWriteAccess().canWrite`.
-      canWrite: async () => false,
+      canWrite: (repo) => getWriteAccess().canWrite(repo),
       accessToken: async (headers, userId) => {
         const answer = await (await getAuthContext(headers))?.service.accessToken(userId);
         return answer?.ok ? answer.token : null;

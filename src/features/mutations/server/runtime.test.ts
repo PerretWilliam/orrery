@@ -8,10 +8,11 @@ const currentViewer = vi.fn(async (headers: Headers) => (headers.get("cookie") ?
 const accessToken = vi.fn(async (userId: string) => (userId === "u1" ? { ok: true, token: "ghu_alice" } : { ok: false }));
 const getAuthContext = vi.fn(async (headers: Headers) => (headers.get("host") ? { service: { accessToken } } : null));
 const git = { updateIssue: vi.fn() };
+const canWrite = vi.fn(async () => false);
 vi.mock("@/features/access/server/runtime", () => ({ getAccessPolicy: () => ({ capabilities }) }));
 vi.mock("@/features/audit/server/runtime", () => ({ getAudit: () => ({ record }) }));
 vi.mock("@/features/auth/server/runtime", () => ({ currentViewer: (h: Headers) => currentViewer(h), getAuthContext: (h: Headers) => getAuthContext(h) }));
-vi.mock("@/features/repos/server/runtime", () => ({ getGitProvider: () => git }));
+vi.mock("@/features/repos/server/runtime", () => ({ getGitProvider: () => git, getWriteAccess: () => ({ canWrite }) }));
 const captured: { deps?: MutationDeps } = {};
 vi.mock("./mutations", async (original) => {
   const actual = await original<typeof import("./mutations")>();
@@ -32,7 +33,7 @@ describe("getMutations", () => {
     expect(getMutations()).toBe(getMutations());
   });
 
-  it("refuses every write until the App's write permission can be checked (fail closed)", async () => {
+  it("refuses every write while the App installed on the repository may not write", async () => {
     const headers = new Headers({ host: "hub.example.com", origin: "https://hub.example.com", cookie: "s=1" });
     expect(await editIssue(headers, input, "k".repeat(16))).toMatchObject({ ok: false, error: { code: "write_permission_missing" } });
     expect(capabilities).toHaveBeenCalledWith(repo, "alice");
@@ -50,6 +51,7 @@ describe("getMutations", () => {
     expect(await deps.session(new Headers())).toBeNull();
     expect(await deps.capabilities(repo, "alice")).toEqual(new Set(["view", "write"]));
     expect(await deps.canWrite(repo)).toBe(false);
+    expect(canWrite).toHaveBeenCalledWith(repo);
 
     const host = new Headers({ host: "hub.example.com" });
     expect(await deps.accessToken(host, "u1")).toBe("ghu_alice");
