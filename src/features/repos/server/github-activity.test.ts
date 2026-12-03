@@ -27,6 +27,19 @@ describe("parseActivity", () => {
       { key: "#3", title: "b", state: "closed", by: null, url: gh("issues/3"), at: null },
     ]);
   });
+  it("keeps the author's avatar only from GitHub's avatar host, and says when GitHub marks the author a bot", () => {
+    const row = (user: object) => ({ number: 1, title: "a", state: "open", user, html_url: gh("issues/1") });
+    const [real, forged, bot] = parseActivity({ kind: "issues", limit: 3 }, [
+      row({ login: "ada", avatar_url: "https://avatars.githubusercontent.com/u/1?v=4", type: "User" }),
+      row({ login: "eve", avatar_url: "https://evil.test/u/1.png" }),
+      row({ login: "dependabot[bot]", avatar_url: "javascript:alert(1)", type: "Bot" }),
+    ]);
+    expect(real).toMatchObject({ by: "ada", avatar: "https://avatars.githubusercontent.com/u/1?v=4" });
+    expect(real).not.toHaveProperty("bot");
+    expect(forged).not.toHaveProperty("avatar");
+    expect(bot).toMatchObject({ by: "dependabot[bot]", bot: true });
+    expect(bot).not.toHaveProperty("avatar");
+  });
   it("tells merged, draft and open pull requests apart", () => {
     const base = { title: "t", html_url: gh("pull/1"), user: { login: "u" } };
     const rows = [{ ...base, number: 1, state: "closed", merged_at: "2026-01-01T00:00:00Z" }, { ...base, number: 2, state: "open", draft: true }, { ...base, number: 3, state: "open", draft: false }, { ...base, number: 4, state: "closed", merged_at: null }, { number: 5, title: "t", state: "open", html_url: gh("pull/5"), updated_at: "2026-01-01T00:00:00Z" }];

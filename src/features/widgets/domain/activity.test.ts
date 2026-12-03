@@ -6,6 +6,10 @@ describe("activityItems", () => {
     const item = { key: "#1", title: "t", state: "open", by: null, url: "", at: null };
     expect(activityItems([item])).toEqual([item]);
     expect(activityItems([{ ...item, state: 3 }])).toEqual([]);
+    const full = { ...item, avatar: "https://avatars.githubusercontent.com/u/1", bot: true };
+    expect(activityItems([full, { ...item, avatar: null }])).toEqual([full, { ...item, avatar: null }]);
+    expect(activityItems([{ ...item, avatar: 1 }])).toEqual([]);
+    expect(activityItems([{ ...item, bot: "yes" }])).toEqual([]);
     expect(activityItems("no")).toEqual([]);
     expect(activityItems(null)).toEqual([]);
   });

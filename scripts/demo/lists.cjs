@@ -4,7 +4,8 @@ const PEOPLE = ["alice", "bob", "carol", "dan", "erin"];
 const URL = "https://github.com/acme/web";
 const at = (i) => new Date(Date.UTC(2026, 10, 28, 18) - i * 19 * 3_600_000).toISOString();
 const turn = (values, i) => values[i % values.length];
-const user = (i) => ({ login: turn(PEOPLE, i * 2 + (i % 3)) });
+// Every seventh item is a bot's, the way GitHub marks one. The people are made up, so they have no avatar: initials stand in.
+const user = (i) => (i % 7 === 3 ? { login: "dependabot[bot]", type: "Bot" } : { login: turn(PEOPLE, i * 2 + (i % 3)) });
 
 const BUGS = [
   "Crash when the match ends during a reconnect", "Leaderboard shows yesterday's scores", "Sound keeps playing after leaving the lobby",

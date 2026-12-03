@@ -3,7 +3,10 @@
 import { createColumnHelper, useTable } from "@tanstack/react-table";
 import { useFormatter, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
+import { getImageProps } from "next/image";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { avatarUrl } from "@/features/auth/domain/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import type { ActivityItem } from "@/features/repos/domain/activity";
@@ -17,6 +20,23 @@ const BADGE = { success: "success", warning: "warning", destructive: "destructiv
 const CELL = { title: "w-full max-w-0 truncate", by: "hidden @xl:table-cell", at: "hidden @md:table-cell", state: "" };
 const LABELS = { title: "columns.title", by: "columns.author", at: "columns.updated", state: "columns.state" } as const;
 const helper = createColumnHelper<typeof tableConfig, ActivityItem>();
+
+/** Who made an item: their avatar, served by this instance (initials without one), their login, and "Bot" when GitHub says so. */
+function Author({ login, avatar, bot }: { login: string | undefined; avatar: string | null | undefined; bot: boolean }) {
+  const t = useTranslations("Widgets");
+  if (login === undefined) return null;
+  const src = avatarUrl(avatar);
+  return (
+    <span className="flex items-center gap-2 text-muted-foreground">
+      <Avatar size="sm">
+        {src ? <AvatarImage {...getImageProps({ src, alt: "", width: 24, height: 24 }).props} /> : null}
+        <AvatarFallback>{login.slice(0, 2).toUpperCase()}</AvatarFallback>
+      </Avatar>
+      <span className="truncate">{login}</span>
+      {bot ? <Badge variant="outline">{t("bot")}</Badge> : null}
+    </span>
+  );
+}
 
 /**
  * The table every GitHub widget shows, sortable, searchable and paged: by ten in a grid, by what fits on its own page. All of it is text; the link
@@ -45,7 +65,7 @@ export function ActivityList({ title, data }: { title: string | undefined; data:
             );
           },
         }),
-        helper.accessor((item) => item.by ?? undefined, { id: "by", sortFn: "text", sortUndefined: "last", cell: (info) => <span className="text-muted-foreground">{info.getValue()}</span> }),
+        helper.accessor((item) => item.by ?? undefined, { id: "by", sortFn: "text", sortUndefined: "last", cell: (info) => <Author login={info.getValue()} avatar={info.row.original.avatar} bot={info.row.original.bot === true} /> }),
         // ISO dates sort as text.
         helper.accessor((item) => (item.at && !Number.isNaN(Date.parse(item.at)) ? item.at : undefined), {
           id: "at",
