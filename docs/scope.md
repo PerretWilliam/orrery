@@ -1,6 +1,6 @@
 # Orrery - Scope Document
 
-Nov 20, 2026 · @William
+Nov 20, 2026 · @William · updated Dec 3, 2026 for V2
 
 ## Vision
 
@@ -32,7 +32,7 @@ Principles that apply to every surface:
 - **Same access rules.** An agent token inherits its owner's GitHub permissions and the admin policy, never more. The REST API and the MCP server run inside the same app and share the permission code.
 - **No secret values.** Agents can see that a secret exists, its name and its bound hosts, never its value.
 - **Untrusted source data.** Content coming from project endpoints is returned inside a field marked `"trust": "untrusted"`, as data, not instructions, to limit prompt injection through a compromised source.
-- **Writes need a human.** Write tools arrive in V2 and follow a propose-then-confirm flow.
+- **Writes need a human.** Write tools arrive in V2 and only create proposals; a person with the right GitHub permission approves each one before anything is written (see V2 scope).
 
 **Agent tokens in detail.** Tokens are shown once at creation and stored as a SHA-256 hash. Each token has a mandatory expiry (default 90 days, maximum 1 year) and stops working when its owner loses access, is excluded by the policy, or their GitHub session can no longer be refreshed. The REST API and MCP server are rate limited per token (default 600 requests per minute, configurable by the instance admin).
 
@@ -66,7 +66,7 @@ Users sign in with GitHub, and what they see is what GitHub allows them to acces
 | GitHub permission on the repo | Capability in the hub |
 | --- | --- |
 | read, triage | View the project tab and its widgets |
-| write | Same as above; V2 adds Kanban edits and issue creation |
+| write | Same as above; V2 adds moving Kanban cards, creating and editing issues, managing milestones, editing project notes, and approving or rejecting agent proposals |
 | maintain, admin | Manage project secrets and their bound hosts, manage project-level allowed hosts, force a re-index |
 
 **Access policy.** The instance admin narrows access from a settings page, on two levels evaluated in order:
@@ -79,6 +79,8 @@ Effective access is the intersection of the GitHub permission and the policy, an
 **Caching and invalidation.** Permission lists are cached for 5 minutes. The webhooks `member`, `membership`, `organization`, `team`, `repository`, `installation` and `installation_repositories` invalidate the cache immediately. If a permission check fails or times out, access is denied (fail closed). In polling mode there are no webhooks, so the 5-minute cache window is the revocation delay.
 
 **GitHub App permissions requested by the manifest (V1, read-only):** Metadata, Contents (to read `.hub.yml`), Issues, Pull requests, Actions, and organization Members (to evaluate team rules). Webhook events: the ones listed above plus `push`.
+
+**GitHub App permissions in V2:** Issues and Pull requests move from read to read and write; everything else stays read-only (Contents included: the hub never writes files to a repository). New webhook events: `issues`, `issue_comment`, `label` and `milestone`, which keep the local issue mirror in sync. Existing installations keep their V1 permissions until an organization owner accepts the upgrade on GitHub; until then the hub shows a notice and write actions stay disabled for that installation.
 
 **Consequences.** No invitation flow and no role system to build; the only hub-side access data is the admin's policy. Revoking someone on GitHub revokes them in the hub within the cache window. The cost is a dependency on GitHub's rate limits, which the permission cache and `ETag` requests absorb.
 
@@ -106,6 +108,38 @@ V1 delivers a fast, secure dashboard for production metrics and read-only GitHub
 - A user without explicit read access to a repository cannot see its tab, its data or its secrets, and neither can a user excluded by the admin policy, proven by automated tests.
 - A user with write access who edits `.hub.yml` cannot send a secret to a host it is not bound to, proven by automated tests.
 - An agent with a read-only token can list projects and read a widget through the MCP server, and an invalid `.hub.yml` produces the same structured error in the CLI, the API and the UI.
+
+## V2 scope
+
+V2 turns the hub from a read-only dashboard into a place to plan and move work: a Kanban synced with GitHub Issues, an agenda, project notes, a multi-project overview, optional metric history, and agent writes that always go through a human.
+
+**Decisions taken for V2** (Nov 25, 2026):
+
+| Topic | Decision |
+| --- | --- |
+| Kanban storage | Columns are `status:*` labels on GitHub issues, not GitHub Projects v2; the board is a view over issues, so GitHub stays the source of truth |
+| Config version | `.hub.yml` gains `version: 2` alongside version 1; every valid version 1 file stays valid unchanged |
+| Notes | Project notes are stored in the hub's database, per project; the hub gets no Contents write permission |
+| History | Opt-in per source, for `kpi` and `status` widgets first, kept 90 days by default |
+| Agent writes | Agents only create proposals, never write directly; a proposal expires after 7 days and runs with the GitHub token of the person who approves it |
+| Drag and drop | Native HTML drag and drop plus a keyboard "Move to" menu; no new dependency |
+
+- **Write foundations:** the GitHub App asks for Issues and Pull requests write (see Access model) and guides admins through upgrading existing installations. `GitProviderInterface` gains a write layer. Every write goes through one mutation path that rechecks the user's live GitHub permission and the admin policy, requires the CSRF token, and is recorded in the audit log. A local mirror of issues, labels and milestones, kept fresh by webhooks (or polling), serves the board without hitting GitHub rate limits.
+- **Kanban:** a `board` section in a `version: 2` config maps columns to `status:*` labels. Users with write access move cards (drag and drop or the "Move to" menu), create issues and edit their title, body, labels, assignees and milestone. A change made on GitHub shows up on the board, and a change made on the board never echoes back as a second write.
+- **Agenda and milestones:** a `planning` section shows milestones and releases on a timeline; users with write access create, edit and close milestones.
+- **Notes:** per-project Markdown notes stored in the hub, editable by users with write access, rendered with the same sanitizer as the `markdown` widget.
+- **Agent writes:** MCP tools and REST endpoints that create proposals (move a card, create or edit an issue, change a milestone, edit a note). An approval inbox lists pending proposals with a diff; approving runs the change with the approver's GitHub token after rechecking their permission; rejecting or expiring discards it. A proposal executes at most once.
+- **Overview:** an `/overview` page that sums up every project the user can see (open issues and pull requests, CI state, key widgets, next milestone).
+- **History:** sources opted in with a `history` setting get periodic snapshots; `kpi` widgets show a sparkline and a computed trend, `status` widgets an uptime strip. Snapshots older than the retention are purged daily.
+
+**Done when:**
+
+- A user with write access moves a card on the Kanban and the issue's `status:*` label changes on GitHub; a label changed on GitHub moves the card on the board within the webhook delay (or the polling interval), and no change loops back.
+- A user with only read or triage access, or one the admin policy excludes, cannot move a card, create or edit an issue, change a milestone, edit a note or approve a proposal, proven by automated tests.
+- An agent token cannot write anything directly; a proposal it creates is executed only after a person with write access approves it, at most once, and never after 7 days, proven by automated tests.
+- Every V1 `.hub.yml` still renders unchanged, and a `version: 2` file with a board renders the Kanban.
+- A `kpi` widget on a source with history shows a sparkline from stored snapshots, and snapshots past the retention are gone.
+- The V1 performance budgets still hold, and a board of 500 issues stays usable.
 
 ## Config file and widgets
 
@@ -172,6 +206,16 @@ Every feature that fetches, stores or renders data from outside the hub ships wi
 | API abuse | Per-token rate limits on the REST API and MCP server | Requests over the limit get a structured 429 |
 | Supply chain | Lockfile, dependency audit, secret scanning, pinned CI actions | CI gates fail on a vulnerable or leaked dependency |
 
+**Planned V2 threats.** Write actions add the threats below. Each moves into the table above, with its `threat:` block in `tests/security`, in the same pull request that ships the control; the V2 security suite card closes any left.
+
+| V2 threat | Control | Test proves |
+| --- | --- | --- |
+| Write without permission | Every mutation rechecks the user's live GitHub permission (write or above) and the admin policy, fail closed; agent tokens can never write directly | A read or triage user, a user the policy hides, and an agent token are refused on every write route and tool |
+| Forged mutation | One mutation endpoint with CSRF token, `SameSite` cookies and a Zod schema on the payload; the target repository comes from the verified project, never from the body | Missing or wrong CSRF token, a payload naming another repository, unknown fields |
+| Replayed proposal | Proposals have a single-use state machine (pending, approved, rejected, expired), expire after 7 days, and recheck the approver's permission at execution | Approving twice, approving after expiry, approving after losing write access, an agent approving its own proposal |
+| Sync loop | Webhooks only ever update the mirror, never write to GitHub; the hub's own writes are applied to the mirror once, and the mirror converges on GitHub's state | A label change and its webhook echo produce exactly one GitHub write; out-of-order deliveries end in GitHub's state |
+| XSS in notes | Notes stored as Markdown and rendered with the same sanitizer and CSP as the `markdown` widget, never as raw HTML | Script, `javascript:` link and event-handler payloads in a note |
+
 A `SECURITY.md` documents how to report vulnerabilities privately. Agent access (API tokens and MCP) follows the same rules: tokens are scoped, revocable and audited, expose secret names but never values, and responses mark source content as untrusted data.
 
 ## Quality policy
@@ -218,10 +262,10 @@ The hub runs as two containers, the app and PostgreSQL, so that anyone can start
 | Layer | Choice |
 | --- | --- |
 | Framework | Next.js (App Router), strict TypeScript |
-| UI | Tailwind v4, shadcn/ui on Radix, themes as CSS variables |
+| UI | Tailwind v4, shadcn/ui on Base UI (`base-nova` style), themes as CSS variables |
 | Auth | Better Auth with its GitHub provider, using GitHub App user authorization; fallback to Octokit OAuth helpers if the phase 1 spike shows token refresh is unsupported |
 | Database | PostgreSQL with Drizzle |
-| Jobs and cache | pg-boss and a cache table on PostgreSQL, plus in-process LRU; optional Redis adapter. Cache entries unused for 7 days are purged by a daily job |
+| Jobs and cache | A cache table on PostgreSQL plus in-process LRU; optional Redis adapter. Background jobs are in-process timers (single replica). Cache entries unused for 7 days are purged by a daily job |
 | Git access | Octokit behind a `GitProviderInterface` |
 | Validation | Zod, exported as JSON Schema; `yaml` parser |
 | Client data | TanStack Query |
@@ -246,16 +290,19 @@ A `docs/resources.md` file lists the shadcn registry, blocks, theme tools and st
 
 ## Roadmap and out of scope
 
-V1 ships after two phases; each phase has a gate that must pass before the next starts.
+V1 shipped after two phases and V2 ships after three; each phase has a gate that must pass before the next starts.
 
 | Phase | Content | Gate |
 | --- | --- | --- |
 | 1. Foundation | Auth spike, CI pipeline and repository protection, first-run wizard with setup token, GitHub sign-in, access model and policy, repo discovery, frozen `.hub.yml` schema and parser, error catalog, tab shell, published JSON Schema and validate command, health endpoints | A fresh instance renders the tab shell (pages and widget placeholders from the layout, or the config error) for a real repository; access-control and policy tests green; auth spike confirms token refresh |
 | 2. Data engine and widgets | Data proxy, cache, secrets with host binding, SSRF guard, widget catalog, GitHub widgets, themes, preview command, REST API with OpenAPI spec, read-only MCP server, agent tokens, audit log, agent docs, human guide, Docker image | V1 done criteria met, 100% coverage, security suite and mutation checks green |
-| V2 | Kanban synced with GitHub Issues, agenda and milestones, notes, consolidated multi-project view, write actions, including MCP write tools behind human approval (needs Issues and Pull requests write permissions), optional history snapshots | Defined after V1 feedback |
+| V1 | Shipped as 1.0.0 | |
+| V2.1 Write foundations | GitHub App write permissions and installation upgrade, write layer in `GitProviderInterface`, mutation framework (permission recheck, CSRF, audit), local issue mirror synced by webhooks, write security tests | A user with write access changes an issue through the hub and a user without it is refused; mirror stays in sync with GitHub; write security tests green |
+| V2.2 Kanban and planning | `.hub.yml` version 2 with `board` and `planning`, read-only Kanban view, moving a card, creating and editing issues, agenda of milestones and releases, milestone management, project notes, end-to-end tests | Kanban and agenda journeys pass end to end; V1 configs render unchanged |
+| V2.3 Agent writes, overview and history | Proposal model, MCP and REST write tools, approval inbox, `/overview` multi-project page, history snapshots, sparklines, V2 docs, V2 security suite, V2 performance checks | V2 done criteria met, 100% coverage, every V2 threat in the security table with its test, mutation and performance budgets green; released as v2.0.0 |
 | V3 | GitLab through the provider interface, sandboxed custom widgets (no access to hub cookies or storage), advanced multi-page layouts | Defined after V2 |
 
-**Out of scope for now:** mobile app, notifications and alerting, an official hosted SaaS, a role system independent of GitHub, several app replicas without Redis, and storing metric history in the hub before V2.
+**Out of scope for now:** mobile app, notifications and alerting, an official hosted SaaS, a role system independent of GitHub, several app replicas without Redis, GitHub Projects v2 boards, and direct writes by agents without human approval.
 
 ## Open questions
 
