@@ -2,14 +2,14 @@ import { isCollection, parseDocument, visit, type Document, type YAMLError } fro
 import type { z } from "zod";
 import { configIssue, type ConfigIssue, type ConfigIssueCode } from "./errors";
 import { LIMITS } from "./limits";
-import { ConfigV1 } from "./schema-v1";
+import { Config } from "./schema-v2";
 
 /**
  * Turns the text of a `.hub.yml` into a validated config, or a list of issues. Never throws on bad input.
  * The file is untrusted: size, alias, depth and key limits are enforced before the schema runs.
  */
 
-export type ParseConfigResult = { ok: true; config: ConfigV1 } | { ok: false; issues: ConfigIssue[] };
+export type ParseConfigResult = { ok: true; config: Config } | { ok: false; issues: ConfigIssue[] };
 
 const MAX_ISSUES = 20;
 
@@ -107,11 +107,11 @@ export function parseConfig(text: string): ParseConfigResult {
   if (unsafe) return { ok: false, issues: [unsafe] };
 
   if (!Object.hasOwn(data, "version")) return { ok: false, issues: [configIssue("config_required", "version", "The version field is required", 1)] };
-  if (data.version !== 1) {
-    return { ok: false, issues: [configIssue("config_unsupported_version", "version", "Only version 1 is supported", lineOf(doc, text, ["version"]))] };
+  if (data.version !== 1 && data.version !== 2) {
+    return { ok: false, issues: [configIssue("config_unsupported_version", "version", "Only versions 1 and 2 are supported", lineOf(doc, text, ["version"]))] };
   }
 
-  const result = ConfigV1.safeParse(data, { reportInput: true });
+  const result = Config.safeParse(data, { reportInput: true });
   if (!result.success) return { ok: false, issues: schemaIssues(result.error, doc, text).slice(0, MAX_ISSUES) };
   return { ok: true, config: result.data };
 }

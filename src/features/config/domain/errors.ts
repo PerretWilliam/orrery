@@ -14,13 +14,16 @@ export const CONFIG_ERRORS = {
   config_forbidden_key: { fix: "Rename the key __proto__ to something else." },
   config_not_a_mapping: { fix: "Start the file with a mapping: `version: 1`, then `project`, `sources` and `pages`." },
   config_required: { fix: "Add the missing field. See the JSON Schema for its type and an example." },
-  config_unsupported_version: { fix: "Set `version: 1`, the only supported version." },
+  config_unsupported_version: { fix: "Set `version: 1`, or `version: 2` to use the `board` and `planning` blocks." },
   config_unknown_field: { fix: "Remove the field or fix its spelling. Unknown fields are rejected." },
   config_invalid_value: { fix: "Change the value to one that matches the JSON Schema for this field." },
   config_unknown_source: { fix: "Declare the source under `sources`, or point the widget at an existing source id." },
   config_duplicate_page_id: { fix: "Give each page a unique `id`." },
   config_duplicate_file: { fix: "Delete .repo-hub.yml, or merge it into .hub.yml: when both exist, .hub.yml is the one used." },
   config_limit_exceeded: { fix: "Remove sources or widgets until the config is within the documented limits." },
+  config_board_duplicate_column: { fix: "Give each board column a unique `id`." },
+  config_board_duplicate_label: { fix: "Give each board column its own `label`: labels are compared without case." },
+  config_board_multiple_closes: { fix: "Set `closes: true` on one column only, usually the last one." },
   config_page_layout: { fix: "Give the page a `widgets` list, or cut it into `sections` that each have a `title` and `widgets`: one of the two." },
 } as const;
 

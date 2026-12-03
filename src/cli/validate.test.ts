@@ -16,6 +16,14 @@ describe("orrery validate", () => {
     });
   });
 
+  it("validates version 2 with its board rules", () => {
+    const v2 = "version: 2\nproject: { name: X }\npages: [{ id: p, title: P, widgets: [] }]\nboard:\n  columns:\n    - { id: a, title: A, closes: true }\n    - { id: b, title: B, closes: true }\n";
+    expect(runCli(["validate", "a.yml"], reader(v2.replace("closes: true }\n    - { id: b, title: B, closes: true }", "closes: true }")))).toMatchObject({ code: 0 });
+    const result = runCli(["validate", "a.yml"], reader(v2));
+    expect(result.code).toBe(1);
+    expect(result.stderr).toMatch(/^a\.yml:7 board\.columns\[1\]\.closes \[config_board_multiple_closes\] Only one column may close issues\n {2}fix: /);
+  });
+
   it("prints path, line, code, message and fix for each problem", () => {
     const result = runCli(["validate", "a.yml"], reader(INVALID));
     expect(result.code).toBe(1);

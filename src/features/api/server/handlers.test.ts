@@ -359,7 +359,7 @@ describe("REST API", () => {
     it("answers 400 with the config's own issues when the yaml is invalid", async () => {
       const { api } = setup();
       const response = await api.previewSource(
-        post({ yaml: "version: 2", source: "s" }),
+        post({ yaml: "version: 3", source: "s" }),
         repo,
       );
       expect(response.status).toBe(400);

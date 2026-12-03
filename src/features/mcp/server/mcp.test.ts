@@ -163,7 +163,7 @@ describe("MCP server", () => {
   it("validates a config with the server's parser", async () => {
     const { tool } = setup();
     const bad = JSON.parse(
-      (await tool("validate_config", { yaml: "version: 2" })).result.content[0]
+      (await tool("validate_config", { yaml: "version: 3" })).result.content[0]
         .text,
     );
     expect(bad.valid).toBe(false);
