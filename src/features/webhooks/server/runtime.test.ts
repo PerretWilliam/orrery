@@ -11,6 +11,8 @@ const store = { secretCiphertext: vi.fn(), claimDelivery: vi.fn() };
 vi.mock("@/lib/db/instance", () => ({ getDb: () => "db" }));
 const discover = vi.fn();
 vi.mock("@/features/repos/server/runtime", () => ({ discover: (...args: unknown[]) => discover(...args) }));
+const mirror = { applyEvent: vi.fn(async () => {}) };
+vi.mock("@/features/issues/server/runtime", () => ({ getIssueMirror: () => mirror }));
 vi.mock("./drizzle-store", () => ({ createWebhookStore: (db: unknown) => (db === "db" ? store : undefined) }));
 
 import { getWebhookHandler } from "./runtime";
@@ -52,6 +54,14 @@ describe("getWebhookHandler", () => {
     request.headers.set("x-github-event", "push");
     expect((await getWebhookHandler()(request)).status).toBe(200);
     expect(discover).toHaveBeenCalledWith({ owner: "acme", name: "web" });
+  });
+  it("hands issue deliveries to the issue mirror", async () => {
+    store.secretCiphertext.mockResolvedValue(encrypt("hook-secret", parseKeyring(KEYS), SETTINGS_CONTEXT.webhookSecret));
+    store.claimDelivery.mockResolvedValue(true);
+    const request = signed(JSON.stringify({ action: "opened" }), "hook-secret");
+    request.headers.set("x-github-event", "issues");
+    expect((await getWebhookHandler()(request)).status).toBe(200);
+    expect(mirror.applyEvent).toHaveBeenCalledWith("issues", { action: "opened" });
   });
   it("refuses a secret that is bound to another column (a copied ciphertext)", async () => {
     store.secretCiphertext.mockResolvedValue(encrypt("hook-secret", parseKeyring(KEYS), SETTINGS_CONTEXT.clientSecret));

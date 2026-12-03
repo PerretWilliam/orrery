@@ -31,6 +31,11 @@ export type InstallationSummary = { id: number; accountLogin: string; accountTyp
 export type AppSummary = { slug: string; ownerLogin: string; ownerType: string; permissions: PermissionLevels };
 
 /** `unchanged`: the ETag the caller sent still matches. `absent`: there is no such file on the default branch. */
+/** Issues, milestones and labels as the App reads them, for the hub's mirror. */
+export type TrackerLists = { issues: Issue; milestones: Milestone; labels: Label };
+/** `unchanged`: the ETag the caller sent still matches. */
+export type Listed<T> = { kind: "found"; items: T[]; etag: string } | { kind: "unchanged" };
+
 export type FileResult = { kind: "found"; content: string; etag: string; sha: string } | { kind: "unchanged" } | { kind: "absent" };
 
 export interface GitProviderInterface {
@@ -52,6 +57,8 @@ export interface GitProviderInterface {
   getFile(repo: RepoRef, path: string, etag?: string): Promise<FileResult>;
   /** Issues, pull requests, workflow runs or releases of a repository, newest change first. With `etag`, an unchanged list is reported as such. Throws when the host cannot answer. */
   getActivity(repo: RepoRef, request: ActivityRequest, etag?: string): Promise<ActivityResult>;
+  /** Every issue (open and closed, pull requests left out), milestone or label of a repository, as the App. With `etag`, an unchanged list is reported as such. Throws when the host cannot answer. */
+  listTracker<K extends keyof TrackerLists>(repo: RepoRef, kind: K, etag?: string): Promise<Listed<TrackerLists[K]>>;
 
   // Writes: `actor` is the user-to-server token of the person acting, never the App. An update sends the `updated_at`
   // the caller read and is refused with `write_conflict` if the item moved since.

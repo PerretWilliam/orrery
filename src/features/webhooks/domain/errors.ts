@@ -8,6 +8,7 @@ export const WEBHOOK_ERRORS = {
   webhook_headers_invalid: { fix: "Send the X-GitHub-Event and X-GitHub-Delivery headers exactly as GitHub does." },
   webhook_payload_too_large: { fix: "Webhook payloads are limited to 5 MB; GitHub never sends more than that for the events this hub subscribes to." },
   webhook_payload_invalid: { fix: "Send the JSON body exactly as GitHub produced it." },
+  webhook_store_unavailable: { fix: "Check the hub can reach its database, then redeliver the delivery from the App's advanced settings." },
 } as const;
 
 export type WebhookIssueCode = keyof typeof WEBHOOK_ERRORS;
@@ -27,4 +28,5 @@ export const WEBHOOK_STATUS: Record<WebhookIssueCode, number> = {
   webhook_headers_invalid: 400,
   webhook_payload_too_large: 413,
   webhook_payload_invalid: 400,
+  webhook_store_unavailable: 503,
 };

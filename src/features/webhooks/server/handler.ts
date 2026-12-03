@@ -1,4 +1,5 @@
 import type { PermissionScope } from "@/features/access/domain/capabilities";
+import { isMirrorEvent } from "@/features/issues/domain/mirror";
 import type { RepoRef } from "@/features/repos/domain/git-provider";
 import { parseDeliveryHeaders } from "../domain/delivery";
 import { WEBHOOK_STATUS, webhookIssue, type WebhookIssue } from "../domain/errors";
@@ -14,6 +15,8 @@ export type WebhookDeps = {
   invalidate: (scope: PermissionScope) => void;
   /** Asks discovery to look again at one repository, or at all of them. Must not throw and must not make the answer wait. */
   discover: (target: RepoRef | "all") => void;
+  /** Writes an `issues`, `milestone` or `label` delivery to the issue mirror. Idempotent; never writes to GitHub. */
+  mirror: (event: string, payload: unknown) => Promise<void>;
   now: () => Date;
 };
 
@@ -40,13 +43,26 @@ export function createWebhookHandler(deps: WebhookDeps) {
     const headers = parseDeliveryHeaders(request.headers);
     if ("code" in headers) return refuse(headers);
     const isPush = headers.event === PUSH_EVENT;
-    if (!isPush && !isHandledEvent(headers.event)) return accept({ event: headers.event, ignored: true });
+    const isMirror = isMirrorEvent(headers.event);
+    if (!isPush && !isMirror && !isHandledEvent(headers.event)) return accept({ event: headers.event, ignored: true });
 
     let payload: unknown;
     try {
       payload = JSON.parse(Buffer.from(body).toString("utf8"));
     } catch {
       return refuse(webhookIssue("webhook_payload_invalid", "body", "The payload is not valid JSON."));
+    }
+
+    if (isMirror) {
+      // Applied before the delivery id is recorded: the mirror is idempotent (newest wins), so a replay is harmless, and a
+      // failed write can still be redelivered from GitHub instead of being dropped as a duplicate.
+      try {
+        await deps.mirror(headers.event, payload);
+      } catch {
+        return refuse(webhookIssue("webhook_store_unavailable", "$", "The delivery could not be saved."));
+      }
+      const fresh = await deps.claim(headers.deliveryId, headers.event, deps.now());
+      return accept({ event: headers.event, ...(fresh ? { mirrored: true } : { duplicate: true }) });
     }
 
     if (!(await deps.claim(headers.deliveryId, headers.event, deps.now()))) return accept({ event: headers.event, duplicate: true });

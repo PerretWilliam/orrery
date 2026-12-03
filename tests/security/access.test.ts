@@ -283,6 +283,7 @@ describe("threat: Webhook forgery", () => {
       claim: vi.fn(async (id: string) => (seen.has(id) ? false : (seen.add(id), true))),
       invalidate: vi.fn(),
       discover: vi.fn(),
+      mirror: vi.fn(async () => {}),
       now: () => new Date(),
     };
     const handle = createWebhookHandler(deps);

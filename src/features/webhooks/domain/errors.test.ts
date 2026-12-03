@@ -15,6 +15,7 @@ describe("webhook error catalog", () => {
       "webhook_headers_invalid",
       "webhook_payload_too_large",
       "webhook_payload_invalid",
+      "webhook_store_unavailable",
     ]);
     expect(WEBHOOK_STATUS).toEqual({
       webhook_not_configured: 503,
@@ -22,6 +23,7 @@ describe("webhook error catalog", () => {
       webhook_headers_invalid: 400,
       webhook_payload_too_large: 413,
       webhook_payload_invalid: 400,
+      webhook_store_unavailable: 503,
     });
   });
 });
