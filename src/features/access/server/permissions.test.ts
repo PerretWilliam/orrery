@@ -124,7 +124,7 @@ describe("fail closed", () => {
 describe("capabilities", () => {
   it("maps the cached permission to what the user can do", async () => {
     const { service } = setup((_repo, user) => (user === "boss" ? "maintain" : "triage"));
-    expect([...(await service.capabilities(web, "boss"))].sort()).toEqual(["manage_hosts", "manage_secrets", "reindex", "view"]);
+    expect([...(await service.capabilities(web, "boss"))].sort()).toEqual(["manage_hosts", "manage_secrets", "reindex", "view", "write"]);
     expect(await service.can(web, "boss", "manage_secrets")).toBe(true);
     expect(await service.can(web, "dev", "view")).toBe(true);
     expect(await service.can(web, "dev", "manage_secrets")).toBe(false);

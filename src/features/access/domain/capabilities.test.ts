@@ -4,11 +4,14 @@ import { can, capabilitiesOf, isRepoPermission, repoKey, userKey } from "./capab
 const list = (permission: unknown) => [...capabilitiesOf(permission)].sort();
 
 describe("capabilitiesOf", () => {
-  it.each(["read", "triage", "write"])("lets %s see the project and nothing else", (permission) => {
+  it.each(["read", "triage"])("lets %s see the project and nothing else", (permission) => {
     expect(list(permission)).toEqual(["view"]);
   });
+  it("lets write see and write, without managing", () => {
+    expect(list("write")).toEqual(["view", "write"]);
+  });
   it.each(["maintain", "admin"])("lets %s manage secrets, hosts and re-indexing too", (permission) => {
-    expect(list(permission)).toEqual(["manage_hosts", "manage_secrets", "reindex", "view"]);
+    expect(list(permission)).toEqual(["manage_hosts", "manage_secrets", "reindex", "view", "write"]);
   });
   it("grants nothing to none", () => {
     expect(list("none")).toEqual([]);
@@ -31,6 +34,8 @@ describe("can", () => {
   it("checks one capability", () => {
     expect(can("maintain", "manage_secrets")).toBe(true);
     expect(can("write", "manage_secrets")).toBe(false);
+    expect(can("write", "write")).toBe(true);
+    expect(can("triage", "write")).toBe(false);
     expect(can("none", "view")).toBe(false);
     expect(can("nonsense", "view")).toBe(false);
   });
