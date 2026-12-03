@@ -11,6 +11,8 @@ import { createTokens } from "@/features/agents/server/service";
 import { createRateLimiter } from "@/features/api/domain/rate-limit";
 import { createApi } from "@/features/api/server/handlers";
 import { createAuth } from "@/features/auth/server/better-auth";
+import { createAuthService } from "@/features/auth/server/service";
+import type { AuthStore } from "@/features/auth/server/store";
 import { createMcp } from "@/features/mcp/server/mcp";
 import { createGitHubProvider, GITHUB_API } from "@/features/repos/server/github";
 import { createProjects, type ProjectRow } from "@/features/repos/server/projects";
@@ -56,7 +58,7 @@ const COLLABORATORS: Record<string, Record<string, string>> = {
 };
 const RULES: Record<string, ProjectRule[]> = { hidden: [{ effect: "hide" }] };
 
-function hub({ githubStatus, limit }: { githubStatus?: number; limit?: number } = {}) {
+function hub({ githubStatus, limit, rules = RULES, team }: { githubStatus?: number; limit?: number; rules?: Record<string, ProjectRule[]>; team?: (login: string) => boolean } = {}) {
   const provider = createGitHubProvider({
     credentials: async () => ({ appId: "1", privateKey }),
     fetch: (async (input: string | URL | Request, init?: RequestInit) => {
@@ -72,8 +74,8 @@ function hub({ githubStatus, limit }: { githubStatus?: number; limit?: number } 
     }) as typeof fetch,
   });
   const policy = createAccessPolicy({
-    store: { allowlist: async () => [], rulesFor: async (repo) => RULES[repo.name] ?? [], seedAllowlist: async () => 0, grantAdmins: async () => {} },
-    git: provider,
+    store: { allowlist: async () => [], rulesFor: async (repo) => rules[repo.name] ?? [], seedAllowlist: async () => 0, grantAdmins: async () => {} },
+    git: team ? { ...provider, isTeamMember: async (_org, _slug, login) => team(login) } : provider,
     permissions: createPermissionService({ provider }),
   });
   const rows = REPOS.map(row);
@@ -165,6 +167,51 @@ describe("threat: Broken access control", () => {
   it.each([500, 401, 403, 429])("fails closed when GitHub answers %i", async (githubStatus) => {
     const { projects } = hub({ githubStatus });
     expect(await projects.visibleTo("alice")).toEqual([]);
+  });
+
+  it("lets a project rule narrow even an admin, and a hide beat every restriction", async () => {
+    const repo = { owner: "acme", name: "private" };
+    const devs: ProjectRule = { effect: "restrict_to", subject: { kind: "team", value: "acme/devs" } };
+    const restricted = hub({ rules: { private: [devs] }, team: (login) => login === "carol" });
+    expect(await restricted.projects.open(repo, "carol")).not.toBeNull(); // in the team, and GitHub gives read
+    expect(await restricted.projects.open(repo, "alice")).toBeNull(); // GitHub admin, but not in the team
+    const hidden = hub({ rules: { private: [devs, { effect: "hide" }] }, team: (login) => login === "carol" });
+    expect(await hidden.projects.open(repo, "carol")).toBeNull();
+  });
+
+  describe("the sign-in allowlist", () => {
+    const gate = (allowlist: { kind: "org" | "team" | "user"; value: string }[], isOrgMember: (org: string, login: string) => Promise<boolean>) => {
+      const policy = createAccessPolicy({
+        store: { allowlist: async () => allowlist, rulesFor: async () => [], seedAllowlist: async () => 0, grantAdmins: async () => {} },
+        git: { isInstallationMember: async () => false, isOrgMember, isTeamMember: async () => false },
+        permissions: createPermissionService({ provider: {} as never }),
+      });
+      const auth = createAuthService({
+        store: { isAdmin: async () => false } as unknown as AuthStore,
+        claimAdmin: async () => false,
+        canSignIn: policy.canSignIn,
+        fetchAccessToken: async () => "t",
+        now: () => new Date(),
+      });
+      return (login: string) => auth.authorize(login, undefined);
+    };
+    const acme = [{ kind: "org" as const, value: "acme" }];
+
+    it("refuses whoever it leaves out, and admits the others", async () => {
+      const authorize = gate(acme, async (_org, login) => login === "alice");
+      expect(await authorize("alice")).toBe(true);
+      expect(await authorize("mallory")).toBe(false);
+      expect(await gate([{ kind: "user", value: "alice" }], async () => false)("ALICE")).toBe(true);
+      expect(await gate([{ kind: "user", value: "alice" }], async () => true)("mallory")).toBe(false);
+    });
+
+    it("fails closed when GitHub cannot say who is a member", async () => {
+      expect(await gate(acme, async () => Promise.reject(new Error("GitHub is down")))("alice")).toBe(false);
+    });
+
+    it("leaves a fresh instance to the members of the App's installation, not to everybody", async () => {
+      expect(await gate([], async () => true)("mallory")).toBe(false);
+    });
   });
 });
 

@@ -2,10 +2,13 @@
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuditEvent } from "@/features/audit/domain/events";
+import { createAdminSettings } from "@/features/admin-settings/server/service";
+import type { AdminStore } from "@/features/admin-settings/server/store";
 import { parseConfig } from "@/features/config/domain/parse-config";
 import { fetchSource } from "@/features/data-proxy/domain/fetch-source";
 import { MAX_RESPONSE_BYTES, SOURCE_TIMEOUT_MS } from "@/features/data-proxy/domain/limits";
 import { createSourceProxy, type CacheEntry } from "@/features/data-proxy/domain/source-proxy";
+import { createProjectSettings } from "@/features/project-settings/server/service";
 import { createGitHubProvider, GITHUB_API } from "@/features/repos/server/github";
 import { createSecretLookup } from "@/features/secrets/server/lookup";
 import { createSecrets, secretContext } from "@/features/secrets/server/service";
@@ -180,6 +183,34 @@ describe("threat: SSRF through source URLs", () => {
     expect(await refusal(ask("http://intranet.test/", network(), { projectAllow }))).toBe("ssrf_address_blocked");
     expect(await refusal(ask("https://public.test/", network(), { projectAllow }))).toBe("ssrf_host_not_allowed");
   });
+
+  it("a maintainer cannot put an address or a range on a project's list, and the admin's list is the admin's alone", async () => {
+    const hosts: string[] = [];
+    const settings = createProjectSettings({
+      store: { repositoryId: async () => "r1", hosts: async () => hosts, addHost: async (_id, host) => (hosts.push(host), true), removeHost: async () => true },
+      can: async (_repo, login) => login === "maintainer",
+      reindex: async () => {},
+    });
+    const repo = { owner: "acme", name: "web" };
+    const maintainer = { userId: "u1", login: "maintainer" };
+    for (const entry of ["10.0.0.0/8", "192.168.1.20", "127.0.0.1", "169.254.169.254", "[::1]", "fd00::/8", "*", "http://nas.lan/"]) {
+      expect(await settings.addHost(repo, maintainer, entry)).toMatchObject({ ok: false, reason: "invalid", code: "settings_invalid_host" });
+    }
+    expect(await settings.addHost(repo, { userId: "u2", login: "reader" }, "api.example.com")).toEqual({ ok: false, reason: "forbidden" });
+    expect(hosts).toEqual([]);
+    expect(await settings.addHost(repo, maintainer, "api.example.com")).toEqual({ ok: true });
+    expect(hosts).toEqual(["api.example.com"]);
+    // Numeric spellings pass as names, but a name on a project's list never opens anything: the guard reads them as the address they are.
+    for (const spelling of ["2130706433", "0x7f.0.0.1", "0177.0.0.1", "127.1"]) {
+      expect(await refusal(ask(`http://${spelling}/`, network(), { projectAllow: [spelling] }))).toBe("ssrf_address_blocked");
+    }
+
+    const addHost = vi.fn(async () => true);
+    const admin = createAdminSettings({ store: { isAdmin: async (login: string) => login === "root", addHost } as unknown as AdminStore, keyring: () => KEYS });
+    expect(await admin.apply(maintainer, { type: "host_add", host: "10.0.0.0/8" })).toEqual({ ok: false, reason: "forbidden" });
+    expect(addHost).not.toHaveBeenCalled();
+    expect(await admin.apply({ userId: "u0", login: "root" }, { type: "host_add", host: "10.0.0.0/8" })).toEqual({ ok: true });
+  });
 });
 
 describe("threat: Secret exfiltration through config", () => {
@@ -297,6 +328,41 @@ describe("threat: Secret leakage", () => {
     expect(result.ok).toBe(false);
     expect(output.join("")).toContain("source request failed");
     expect(JSON.stringify([result, output])).not.toContain(CANARY);
+  });
+
+  it("answers a refused value without repeating it, in the result or the audit log", async () => {
+    const { audit, secrets, repo, actor } = await hub();
+    const before = audit.length;
+    const results = [
+      await secrets.save(repo, actor, { name: "lower-case", value: CANARY, hosts: ["api.example.com"] }),
+      await secrets.save(repo, actor, { name: "OTHER", value: CANARY, hosts: ["10.0.0.0/8"] }),
+      await secrets.save(repo, actor, { name: "OTHER", value: `${CANARY}\u0000`, hosts: ["api.example.com"] }),
+    ];
+    for (const result of results) expect(result).toMatchObject({ ok: false, reason: "invalid" });
+    expect(JSON.stringify([results, audit.slice(before)])).not.toContain(CANARY);
+    expect(audit).toHaveLength(before);
+  });
+
+  it("rotates every stored secret to the new key, for admins only, while the old key still reads", async () => {
+    const { rows, audit } = await hub();
+    const next = randomBytes(32).toString("base64");
+    const ring = parseKeyring(`k2:${next},k1:${KEY}`);
+    const context = secretContext("r1", "TOKEN");
+    expect(decrypt(rows[0].ciphertext, ring, context)).toBe(CANARY); // no downtime: the old ciphertext opens under the new ring
+    const store = {
+      isAdmin: async (login: string) => login === "root",
+      staleSecrets: async (active: string) => rows.flatMap((r, id) => (r.keyId === active ? [] : [{ id: String(id), repositoryId: r.repositoryId, name: r.name, ciphertext: r.ciphertext }])),
+      saveSecret: async (id: string, ciphertext: string, keyId: string) => void (rows[Number(id)] = { ...rows[Number(id)], ciphertext, keyId }),
+      appCiphertexts: async () => ({}),
+      saveAppCiphertexts: async () => {},
+    } as unknown as AdminStore;
+    const admin = createAdminSettings({ store, keyring: () => ring, audit: async (event) => void audit.push(event) });
+    expect(await admin.apply({ userId: "u", login: "mallory" }, { type: "rotate_keys" })).toEqual({ ok: false, reason: "forbidden" });
+    expect(rows[0].keyId).toBe("k1");
+    expect(await admin.apply({ userId: "u0", login: "root" }, { type: "rotate_keys" })).toEqual({ ok: true });
+    expect(rows[0].keyId).toBe("k2");
+    expect(decrypt(rows[0].ciphertext, parseKeyring(`k2:${next}`), context)).toBe(CANARY); // the old key is no longer needed
+    expect(JSON.stringify(audit)).not.toContain(CANARY);
   });
 
   it("the logger blanks sensitive fields", () => {
