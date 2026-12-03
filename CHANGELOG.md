@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.1.0](https://github.com/PerretWilliam/orrery/compare/v1.0.0...v1.1.0) (2026-12-03)
+
+
+### Features
+
+* **auth:** ask the GitHub App to write issues and pull requests ([#74](https://github.com/PerretWilliam/orrery/issues/74)) ([b32c1d9](https://github.com/PerretWilliam/orrery/commit/b32c1d98e4bdd583d81b9708fae7a58290a7513e))
+* **config:** add .hub.yml version 2 with board and planning blocks ([#72](https://github.com/PerretWilliam/orrery/issues/72)) ([3fec3dd](https://github.com/PerretWilliam/orrery/commit/3fec3ddde7d6863e15bb1b1691691312ffb3995e))
+* **issues:** mirror each project's issues, milestones and labels locally ([#76](https://github.com/PerretWilliam/orrery/issues/76)) ([a8ae76d](https://github.com/PerretWilliam/orrery/commit/a8ae76d870b43c2f2e7eae137abc84b46afa83ec))
+* **mutations:** add the single write path with access, idempotency, rate limit and audit ([#75](https://github.com/PerretWilliam/orrery/issues/75)) ([f2888cd](https://github.com/PerretWilliam/orrery/commit/f2888cde93e3739a6d3a530b42dee0c98996817c))
+* **repos:** add a write layer to GitProviderInterface acting with the user's token ([#73](https://github.com/PerretWilliam/orrery/issues/73)) ([e63712a](https://github.com/PerretWilliam/orrery/commit/e63712a54128979674e5d5bae59fa0be79bdce7f))
+
+
+### Bug Fixes
+
+* **db:** handle pool errors from idle clients instead of crashing ([#67](https://github.com/PerretWilliam/orrery/issues/67)) ([9a14956](https://github.com/PerretWilliam/orrery/commit/9a149564d811914e9063bdacb80604675365097c))
+
 ## [1.0.0](https://github.com/PerretWilliam/orrery/compare/v0.1.0...v1.0.0) (2026-12-03)
 
 
