@@ -2,6 +2,7 @@
 import { createVerify, generateKeyPairSync } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { createGitHubProvider, GITHUB_API, MAX_PAGES } from "./github";
+import { UserToken } from "../domain/write";
 
 const pair = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const privateKey = pair.privateKey.export({ type: "pkcs8", format: "pem" }).toString();
@@ -332,5 +333,187 @@ describe("getActivity", () => {
   it("throws when GitHub cannot answer or sends the wrong shape", async () => {
     await expect(setup(routes(() => status(403))).provider.getActivity(repo, request)).rejects.toThrow("403");
     await expect(setup(routes(() => json({ not: "a list" }))).provider.getActivity(repo, request)).rejects.toThrow();
+  });
+});
+
+describe("writes", () => {
+  const actor = UserToken.from("ghu_alice");
+  const W = "/repos/acme/web";
+  const issue = (over: Record<string, unknown> = {}) => ({
+    number: 3,
+    title: "Crash",
+    body: null,
+    state: "open",
+    labels: ["p1", { name: "bug" }],
+    assignees: [{ login: "alice" }],
+    milestone: { number: 2 },
+    updated_at: "2026-05-01T00:00:00Z",
+    html_url: "https://github.com/acme/web/issues/3",
+    ...over,
+  });
+  const milestone = (over: Record<string, unknown> = {}) => ({
+    number: 2,
+    title: "v2",
+    description: null,
+    state: "open",
+    due_on: null,
+    updated_at: "2026-05-01T00:00:00Z",
+    html_url: "https://github.com/acme/web/milestone/2",
+    ...over,
+  });
+  const label = { name: "bug", color: "d73a4a", description: null };
+  /** A GitHub that answers by "METHOD /path" and records the JSON bodies it gets. */
+  function host(routes: Record<string, (body: unknown) => Response>) {
+    const calls: { key: string; body: unknown; headers: Headers }[] = [];
+    const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const key = `${init?.method ?? "GET"} ${String(input).replace(GITHUB_API, "")}`;
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body));
+      calls.push({ key, body, headers: new Headers(init?.headers) });
+      const route = new Map(Object.entries(routes)).get(key);
+      return route ? route(body) : status(500);
+    });
+    const credentials = vi.fn(async () => ({ appId: "123", privateKey }));
+    return { provider: createGitHubProvider({ credentials, fetch: fetch as unknown as typeof globalThis.fetch, now: () => NOW }), calls, credentials };
+  }
+
+  it("creates an issue as the person, with their token and never the App's", async () => {
+    const { provider, calls, credentials } = host({ [`POST ${W}/issues`]: () => json(issue(), { status: 201 }) });
+    const made = await provider.createIssue(actor, repo, { title: "Crash", labels: ["bug"] });
+    expect(made).toEqual({
+      number: 3,
+      title: "Crash",
+      body: null,
+      state: "open",
+      labels: ["p1", "bug"],
+      assignees: ["alice"],
+      milestone: 2,
+      updatedAt: "2026-05-01T00:00:00Z",
+      url: "https://github.com/acme/web/issues/3",
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].body).toEqual({ title: "Crash", labels: ["bug"] });
+    expect(calls[0].headers.get("authorization")).toBe("Bearer ghu_alice");
+    expect(calls[0].headers.get("content-type")).toBe("application/json");
+    expect(credentials).not.toHaveBeenCalled();
+  });
+
+  it("refuses an installation token passed off as a user token, before any call", async () => {
+    const { provider, calls } = host({});
+    const forged = { reveal: () => "ghs_install" } as unknown as UserToken;
+    const refused = expect.objectContaining({ code: "write_user_token_required" });
+    await expect(provider.createIssue(forged, repo, { title: "x" })).rejects.toThrow(refused);
+    await expect(provider.updateIssue(forged, repo, 3, "2026-05-01T00:00:00Z", {})).rejects.toThrow(refused);
+    await expect(provider.addComment(forged, repo, 3, "x")).rejects.toThrow(refused);
+    await expect(provider.createMilestone(forged, repo, { title: "x" })).rejects.toThrow(refused);
+    await expect(provider.updateMilestone(forged, repo, 2, "2026-05-01T00:00:00Z", {})).rejects.toThrow(refused);
+    await expect(provider.listLabels(forged, repo)).rejects.toThrow(refused);
+    await expect(provider.ensureLabel(forged, repo, { name: "x", color: "000000" })).rejects.toThrow(refused);
+    expect(calls).toEqual([]);
+  });
+
+  it("updates an issue that has not moved since it was read", async () => {
+    const { provider, calls } = host({
+      [`GET ${W}/issues/3`]: () => json(issue({ labels: [], milestone: null })),
+      [`PATCH ${W}/issues/3`]: () => json(issue({ state: "closed", labels: [], milestone: null, updated_at: "2026-05-02T00:00:00Z" })),
+    });
+    const updated = await provider.updateIssue(actor, repo, 3, "2026-05-01T00:00:00Z", { state: "closed", milestone: null });
+    expect(updated).toMatchObject({ state: "closed", labels: [], milestone: null, updatedAt: "2026-05-02T00:00:00Z" });
+    expect(calls.map((c) => c.key)).toEqual([`GET ${W}/issues/3`, `PATCH ${W}/issues/3`]);
+    expect(calls[0].body).toBeUndefined();
+    expect(calls[0].headers.get("content-type")).toBeNull();
+    expect(calls[1].body).toEqual({ state: "closed", milestone: null });
+    expect(calls.every((c) => c.headers.get("authorization") === "Bearer ghu_alice")).toBe(true);
+  });
+
+  it("refuses with write_conflict, without writing, when the issue moved since it was read", async () => {
+    const { provider, calls } = host({ [`GET ${W}/issues/3`]: () => json(issue({ updated_at: "2026-05-01T00:05:00Z" })) });
+    await expect(provider.updateIssue(actor, repo, 3, "2026-05-01T00:00:00Z", { title: "x" })).rejects.toThrow(expect.objectContaining({ code: "write_conflict" }));
+    expect(calls.map((c) => c.key)).toEqual([`GET ${W}/issues/3`]);
+  });
+
+  it("adds a comment", async () => {
+    const { provider, calls } = host({
+      [`POST ${W}/issues/3/comments`]: () => json({ id: 9, body: "Done", html_url: "https://github.com/acme/web/issues/3#c9", created_at: "2026-05-01T00:00:00Z" }, { status: 201 }),
+    });
+    expect(await provider.addComment(actor, repo, 3, "Done")).toEqual({ id: 9, body: "Done", url: "https://github.com/acme/web/issues/3#c9", createdAt: "2026-05-01T00:00:00Z" });
+    expect(calls[0].body).toEqual({ body: "Done" });
+  });
+
+  it("creates a milestone, sending the due date under GitHub's name only when given", async () => {
+    const { provider, calls } = host({ [`POST ${W}/milestones`]: () => json(milestone({ due_on: "2026-07-01T00:00:00Z" }), { status: 201 }) });
+    expect(await provider.createMilestone(actor, repo, { title: "v2", dueOn: "2026-07-01T00:00:00Z" })).toEqual({
+      number: 2,
+      title: "v2",
+      description: null,
+      state: "open",
+      dueOn: "2026-07-01T00:00:00Z",
+      updatedAt: "2026-05-01T00:00:00Z",
+      url: "https://github.com/acme/web/milestone/2",
+    });
+    await provider.createMilestone(actor, repo, { title: "v3", state: "closed" });
+    expect(calls.map((c) => c.body)).toEqual([{ title: "v2", due_on: "2026-07-01T00:00:00Z" }, { title: "v3", state: "closed" }]);
+  });
+
+  it("updates a milestone that has not moved, and refuses one that has", async () => {
+    const { provider, calls } = host({
+      [`GET ${W}/milestones/2`]: () => json(milestone()),
+      [`PATCH ${W}/milestones/2`]: () => json(milestone({ state: "closed" })),
+    });
+    expect(await provider.updateMilestone(actor, repo, 2, "2026-05-01T00:00:00Z", { state: "closed", dueOn: null })).toMatchObject({ state: "closed" });
+    await provider.updateMilestone(actor, repo, 2, "2026-05-01T00:00:00Z", { title: "v2.1" });
+    expect(calls.filter((c) => c.key.startsWith("PATCH")).map((c) => c.body)).toEqual([{ state: "closed", due_on: null }, { title: "v2.1" }]);
+    await expect(provider.updateMilestone(actor, repo, 2, "2026-04-01T00:00:00Z", { title: "x" })).rejects.toThrow(expect.objectContaining({ code: "write_conflict" }));
+    expect(calls.filter((c) => c.key.startsWith("PATCH"))).toHaveLength(2);
+  });
+
+  it("lists every page of labels as the person", async () => {
+    const { provider, calls } = host({
+      [`GET ${W}/labels?per_page=100`]: () => json([label], { headers: { link: `<${GITHUB_API}${W}/labels?page=2>; rel="next"` } }),
+      [`GET ${W}/labels?page=2`]: () => json([{ name: "p1", color: "ffffff", description: "Urgent" }]),
+    });
+    expect(await provider.listLabels(actor, repo)).toEqual([label, { name: "p1", color: "ffffff", description: "Urgent" }]);
+    expect(calls.every((c) => c.headers.get("authorization") === "Bearer ghu_alice")).toBe(true);
+  });
+
+  it("ensureLabel leaves an existing label as it is, and creates a missing one", async () => {
+    const { provider, calls } = host({
+      [`GET ${W}/labels/bug`]: () => json(label),
+      [`GET ${W}/labels/needs%20triage`]: () => json({ message: "Not Found" }, { status: 404 }),
+      [`POST ${W}/labels`]: () => json({ name: "needs triage", color: "cccccc", description: null }, { status: 201 }),
+    });
+    expect(await provider.ensureLabel(actor, repo, { name: "bug", color: "000000" })).toEqual({ ...label, created: false });
+    expect(await provider.ensureLabel(actor, repo, { name: "needs triage", color: "cccccc" })).toEqual({ name: "needs triage", color: "cccccc", description: null, created: true });
+    expect(calls.map((c) => c.key)).toEqual([`GET ${W}/labels/bug`, `GET ${W}/labels/needs%20triage`, `POST ${W}/labels`]);
+    expect(calls[2].body).toEqual({ name: "needs triage", color: "cccccc" });
+  });
+
+  it.each([
+    [403, {}, "write_forbidden"],
+    [403, { "x-ratelimit-remaining": "0" }, "write_rate_limited"],
+    [404, {}, "write_not_found"],
+    [410, {}, "write_gone"],
+    [422, {}, "write_invalid"],
+    [429, {}, "write_rate_limited"],
+    [502, {}, "write_host_error"],
+  ] as const)("maps a %i answer (%o) to %s, on writes and on the reads before them", async (code, headers, expected) => {
+    const failing = () => json({ message: "no" }, { status: code, headers });
+    const { provider } = host({
+      [`POST ${W}/issues`]: failing,
+      [`GET ${W}/issues/3`]: failing,
+      [`POST ${W}/issues/3/comments`]: failing,
+      [`GET ${W}/labels?per_page=100`]: failing,
+      [`GET ${W}/labels/bug`]: failing,
+    });
+    const mapped = expect.objectContaining({ code: expected, message: `GitHub answered ${code} to POST ${W}/issues` });
+    await expect(provider.createIssue(actor, repo, { title: "x" })).rejects.toThrow(mapped);
+    await expect(provider.updateIssue(actor, repo, 3, "2026-05-01T00:00:00Z", {})).rejects.toThrow(expect.objectContaining({ code: expected }));
+    await expect(provider.addComment(actor, repo, 3, "x")).rejects.toThrow(expect.objectContaining({ code: expected }));
+    await expect(provider.listLabels(actor, repo)).rejects.toThrow(expect.objectContaining({ code: expected }));
+    if (code !== 404) await expect(provider.ensureLabel(actor, repo, { name: "bug", color: "000000" })).rejects.toThrow(expect.objectContaining({ code: expected }));
+  });
+
+  it("rejects a success of the wrong shape", async () => {
+    const { provider } = host({ [`POST ${W}/issues`]: () => json({ number: "3" }, { status: 201 }) });
+    await expect(provider.createIssue(actor, repo, { title: "x" })).rejects.toThrow();
   });
 });

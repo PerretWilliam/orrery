@@ -3,6 +3,7 @@ import { z } from "zod";
 import { activityPath, parseActivity } from "./github-activity";
 import type { ActivityResult } from "../domain/activity";
 import type { FileResult, GitProviderInterface, InstallationSummary, RepoPermission, RepoRef, RepoSummary } from "../domain/git-provider";
+import { assertUnchanged, UserToken, WriteError, writeErrorFor } from "../domain/write";
 
 export const GITHUB_API = "https://api.github.com";
 export const REQUEST_TIMEOUT_MS = 10_000;
@@ -32,13 +33,55 @@ const Role = z.object({ role_name: z.enum(["none", "read", "triage", "write", "m
 const Membership = z.object({ state: z.string() });
 const File = z.object({ type: z.string(), sha: z.string(), encoding: z.string().optional(), content: z.string().optional() });
 const Id = z.object({ id: z.number().int() });
+const IssueRow = z.object({
+  number: z.number().int(),
+  title: z.string(),
+  body: z.string().nullable(),
+  state: z.enum(["open", "closed"]),
+  labels: z.array(z.union([z.string(), z.object({ name: z.string() })])),
+  assignees: z.array(z.object({ login: z.string() })),
+  milestone: z.object({ number: z.number().int() }).nullable(),
+  updated_at: z.string(),
+  html_url: z.string(),
+});
+const CommentRow = z.object({ id: z.number().int(), body: z.string(), html_url: z.string(), created_at: z.string() });
+const MilestoneRow = z.object({
+  number: z.number().int(),
+  title: z.string(),
+  description: z.string().nullable(),
+  state: z.enum(["open", "closed"]),
+  due_on: z.string().nullable(),
+  updated_at: z.string(),
+  html_url: z.string(),
+});
+const LabelRow = z.object({ name: z.string(), color: z.string(), description: z.string().nullable() });
+
+const toIssue = (raw: unknown) => {
+  const i = IssueRow.parse(raw);
+  return {
+    number: i.number,
+    title: i.title,
+    body: i.body,
+    state: i.state,
+    labels: i.labels.map((l) => (typeof l === "string" ? l : l.name)),
+    assignees: i.assignees.map((a) => a.login),
+    milestone: i.milestone?.number ?? null,
+    updatedAt: i.updated_at,
+    url: i.html_url,
+  };
+};
+const toMilestone = (raw: unknown) => {
+  const m = MilestoneRow.parse(raw);
+  return { number: m.number, title: m.title, description: m.description, state: m.state, dueOn: m.due_on, updatedAt: m.updated_at, url: m.html_url };
+};
+const toLabel = (raw: unknown) => LabelRow.parse(raw);
 
 const b64url = (data: string | Buffer) => Buffer.from(data).toString("base64url");
 const enc = encodeURIComponent;
 const repoKey = (repo: RepoRef) => `${repo.owner.toLowerCase()}/${repo.name.toLowerCase()}`;
 
-type Auth = { app: true } | { installation: number };
-type Call = { auth: Auth; accept?: string; etag?: string; method?: string };
+type Auth = { app: true } | { installation: number } | { user: UserToken };
+type Call = { auth: Auth; accept?: string; etag?: string; method?: string; body?: unknown };
 
 /**
  * `GitProviderInterface` over the GitHub REST API: `fetch` and `node:crypto`, no SDK. The App authenticates with a
@@ -65,6 +108,7 @@ export function createGitHubProvider({ credentials, fetch: send, now = Date.now 
 
   async function bearer(auth: Auth): Promise<string> {
     if ("app" in auth) return appJwt();
+    if ("user" in auth) return auth.user.reveal();
     const cached = tokens.get(auth.installation);
     if (cached && cached.expiresAt - now() > TOKEN_SKEW_MS) return cached.token;
     const response = await request(`/app/installations/${auth.installation}/access_tokens`, { auth: { app: true }, method: "POST" });
@@ -73,9 +117,10 @@ export function createGitHubProvider({ credentials, fetch: send, now = Date.now 
     return made.token;
   }
 
-  async function request(target: string, { auth, accept = "application/vnd.github+json", etag, method = "GET" }: Call): Promise<Response> {
+  async function request(target: string, { auth, accept = "application/vnd.github+json", etag, method = "GET", body }: Call): Promise<Response> {
     return send(target.startsWith("http") ? target : `${GITHUB_API}${target}`, {
       method,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       redirect: "manual",
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       headers: {
@@ -84,6 +129,7 @@ export function createGitHubProvider({ credentials, fetch: send, now = Date.now 
         "x-github-api-version": "2022-11-28",
         "user-agent": "orrery",
         ...(etag ? { "if-none-match": etag } : {}),
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
       },
     });
   }
@@ -99,7 +145,12 @@ export function createGitHubProvider({ credentials, fetch: send, now = Date.now 
       if (!next.startsWith(`${GITHUB_API}/`)) break;
       response = await request(next, options);
     }
-    if (!expected.includes(response.status)) throw new Error(`GitHub answered ${response.status} to ${options.method ?? "GET"} ${target.split("?")[0]}`);
+    if (!expected.includes(response.status)) {
+      const what = `${options.method ?? "GET"} ${target.split("?")[0]}`;
+      // A write maps the status to a stable code the caller can act on; reads keep failing closed with a plain error.
+      if ("user" in options.auth) throw writeErrorFor(response.status, response.headers.get("x-ratelimit-remaining"), what);
+      throw new Error(`GitHub answered ${response.status} to ${what}`);
+    }
     return response;
   }
 
@@ -142,6 +193,16 @@ export function createGitHubProvider({ credentials, fetch: send, now = Date.now 
   async function yesOrNo(target: string, auth: Auth): Promise<boolean> {
     return (await call(target, { auth }, [204, 404])).status === 204;
   }
+
+  /** Fails closed on anything that is not a token made by `UserToken.from`, a cast installation token included. */
+  function as(actor: UserToken): Auth {
+    if (!(actor instanceof UserToken)) throw new WriteError("write_user_token_required", "Writes need the user token of the person acting, not an App or installation token.");
+    return { user: actor };
+  }
+  const repoPath = (repo: RepoRef) => `/repos/${enc(repo.owner)}/${enc(repo.name)}`;
+  const write = async (actor: UserToken, target: string, method: string, body: unknown, expected = [200]) =>
+    (await call(target, { auth: as(actor), method, body }, expected)).json();
+  const read = async (actor: UserToken, target: string) => (await call(target, { auth: as(actor) }, [200])).json();
 
   const orgMember = (installation: number, org: string, login: string) => yesOrNo(`/orgs/${enc(org)}/members/${enc(login)}`, { installation });
 
@@ -215,6 +276,42 @@ export function createGitHubProvider({ credentials, fetch: send, now = Date.now 
       const response = await call(activityPath(repo, request), { auth, etag }, [200, 304]);
       if (response.status === 304) return { kind: "unchanged" };
       return { kind: "found", items: parseActivity(request, await response.json()), etag: response.headers.get("etag") ?? "" };
+    },
+
+    async createIssue(actor, repo, issue) {
+      return toIssue(await write(actor, `${repoPath(repo)}/issues`, "POST", issue, [201]));
+    },
+
+    async updateIssue(actor, repo, number, expectedUpdatedAt, patch) {
+      const target = `${repoPath(repo)}/issues/${number}`;
+      // ponytail: read-then-write leaves a window of one round trip; GitHub has no conditional PATCH on issues.
+      assertUnchanged(expectedUpdatedAt, toIssue(await read(actor, target)).updatedAt, `Issue #${number}`);
+      return toIssue(await write(actor, target, "PATCH", patch));
+    },
+
+    async addComment(actor, repo, issueNumber, body) {
+      const c = CommentRow.parse(await write(actor, `${repoPath(repo)}/issues/${issueNumber}/comments`, "POST", { body }, [201]));
+      return { id: c.id, body: c.body, url: c.html_url, createdAt: c.created_at };
+    },
+
+    async createMilestone(actor, repo, { dueOn, ...rest }) {
+      return toMilestone(await write(actor, `${repoPath(repo)}/milestones`, "POST", { ...rest, ...(dueOn === undefined ? {} : { due_on: dueOn }) }, [201]));
+    },
+
+    async updateMilestone(actor, repo, number, expectedUpdatedAt, { dueOn, ...rest }) {
+      const target = `${repoPath(repo)}/milestones/${number}`;
+      assertUnchanged(expectedUpdatedAt, toMilestone(await read(actor, target)).updatedAt, `Milestone ${number}`);
+      return toMilestone(await write(actor, target, "PATCH", { ...rest, ...(dueOn === undefined ? {} : { due_on: dueOn }) }));
+    },
+
+    async listLabels(actor, repo) {
+      return pages(`${repoPath(repo)}/labels?per_page=100`, as(actor), (page) => z.array(z.unknown()).parse(page).map(toLabel));
+    },
+
+    async ensureLabel(actor, repo, label) {
+      const found = await call(`${repoPath(repo)}/labels/${enc(label.name)}`, { auth: as(actor) }, [200, 404]);
+      if (found.status === 200) return { ...toLabel(await found.json()), created: false };
+      return { ...toLabel(await write(actor, `${repoPath(repo)}/labels`, "POST", label, [201])), created: true };
     },
   };
 }

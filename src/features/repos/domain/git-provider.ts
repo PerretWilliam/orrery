@@ -1,9 +1,10 @@
 import type { ActivityRequest, ActivityResult } from "./activity";
+import type { Comment, Issue, IssuePatch, Label, Milestone, MilestonePatch, NewIssue, NewMilestone, UserToken } from "./write";
 
 /**
  * Provider-agnostic access to a Git host. GitHub is the only implementation in V1
  * (Octokit adapter lives in features/repos/server); GitLab arrives in V3.
- * Read-only on purpose: write operations are a V2 concern.
+ * Reads act as the App; writes act as the person (see ./write), and fail with a `WriteError`.
  */
 export type RepoRef = { owner: string; name: string };
 
@@ -40,4 +41,16 @@ export interface GitProviderInterface {
   getFile(repo: RepoRef, path: string, etag?: string): Promise<FileResult>;
   /** Issues, pull requests, workflow runs or releases of a repository, newest change first. With `etag`, an unchanged list is reported as such. Throws when the host cannot answer. */
   getActivity(repo: RepoRef, request: ActivityRequest, etag?: string): Promise<ActivityResult>;
+
+  // Writes: `actor` is the user-to-server token of the person acting, never the App. An update sends the `updated_at`
+  // the caller read and is refused with `write_conflict` if the item moved since.
+  createIssue(actor: UserToken, repo: RepoRef, issue: NewIssue): Promise<Issue>;
+  updateIssue(actor: UserToken, repo: RepoRef, number: number, expectedUpdatedAt: string, patch: IssuePatch): Promise<Issue>;
+  addComment(actor: UserToken, repo: RepoRef, issueNumber: number, body: string): Promise<Comment>;
+  createMilestone(actor: UserToken, repo: RepoRef, milestone: NewMilestone): Promise<Milestone>;
+  updateMilestone(actor: UserToken, repo: RepoRef, number: number, expectedUpdatedAt: string, patch: MilestonePatch): Promise<Milestone>;
+  /** Labels of the repository, as the person sees them. */
+  listLabels(actor: UserToken, repo: RepoRef): Promise<Label[]>;
+  /** The label named `name`, created with `color` (and `description`) if missing. An existing label is left as it is. */
+  ensureLabel(actor: UserToken, repo: RepoRef, label: { name: string; color: string; description?: string }): Promise<Label & { created: boolean }>;
 }

@@ -119,7 +119,72 @@ const json = (body, status = 200, headers = {}) =>
   });
 const empty = (status) => new Response(null, { status });
 
-function answer(method, path, headers) {
+// Writes on acme/web, kept in memory for the life of the process. They need a user token (ghu_), as on GitHub
+// through the hub: an installation token (ghs_) is refused with a 403, so the fake catches a write made as the App.
+const HTML = "https://github.com/acme/web";
+const issues = new Map(
+  ten((n) => [n, { number: n, title: `Issue ${n}`, body: null, state: "open", labels: [], assignees: [], milestone: null, updated_at: stamp, html_url: `${HTML}/issues/${n}` }]),
+);
+const milestones = new Map();
+const labels = new Map([["bug", { name: "bug", color: "d73a4a", description: "Something isn't working" }]]);
+let commentId = 0;
+const at = () => new Date().toISOString().replace(/\.\d+Z$/, "Z");
+const issueOut = (i) => ({ ...i, assignees: i.assignees.map((login) => ({ login })), labels: i.labels.map((name) => ({ name })), milestone: i.milestone === null ? null : { number: i.milestone } });
+
+function write(method, path, body) {
+  const W = "/repos/acme/web";
+  if (method === "POST" && path === `${W}/issues`) {
+    if (!body.title) return json({ message: "Validation Failed" }, 422);
+    const number = issues.size + 1;
+    const issue = { number, title: body.title, body: body.body ?? null, state: "open", labels: body.labels ?? [], assignees: body.assignees ?? [], milestone: body.milestone ?? null, updated_at: at(), html_url: `${HTML}/issues/${number}` };
+    issues.set(number, issue);
+    return json(issueOut(issue), 201);
+  }
+  const issue = new RegExp(`^${W}/issues/(\\d+)(/comments)?$`).exec(path);
+  if (issue && issues.has(Number(issue[1]))) {
+    const found = issues.get(Number(issue[1]));
+    if (method === "GET" && !issue[2]) return json(issueOut(found));
+    if (method === "PATCH" && !issue[2]) {
+      Object.assign(found, body, { updated_at: at() });
+      return json(issueOut(found));
+    }
+    if (method === "POST" && issue[2]) {
+      found.updated_at = at();
+      return json({ id: ++commentId, body: body.body, html_url: `${found.html_url}#issuecomment-${commentId}`, created_at: at() }, 201);
+    }
+  }
+  if (method === "POST" && path === `${W}/milestones`) {
+    const number = milestones.size + 1;
+    const milestone = { number, title: body.title, description: body.description ?? null, state: body.state ?? "open", due_on: body.due_on ?? null, updated_at: at(), html_url: `${HTML}/milestone/${number}` };
+    milestones.set(number, milestone);
+    return json(milestone, 201);
+  }
+  const milestone = new RegExp(`^${W}/milestones/(\\d+)$`).exec(path);
+  if (milestone && milestones.has(Number(milestone[1]))) {
+    const found = milestones.get(Number(milestone[1]));
+    if (method === "PATCH") Object.assign(found, body, { updated_at: at() });
+    return json(found);
+  }
+  if (method === "GET" && path.startsWith(`${W}/labels?`)) return json([...labels.values()]);
+  const label = new RegExp(`^${W}/labels/([^/]+)$`).exec(path);
+  if (method === "GET" && label) {
+    const found = labels.get(decodeURIComponent(label[1]));
+    return found ? json(found) : json({ message: "Not Found" }, 404);
+  }
+  if (method === "POST" && path === `${W}/labels`) {
+    if (labels.has(body.name)) return json({ message: "Validation Failed" }, 422);
+    const made = { name: body.name, color: body.color, description: body.description ?? null };
+    labels.set(made.name, made);
+    return json(made, 201);
+  }
+  return undefined;
+}
+
+function answer(method, path, headers, body) {
+  const asUser = (headers.get("authorization") ?? "").startsWith("Bearer ghu_");
+  const written = asUser ? write(method, path, body) : undefined;
+  if (written) return written;
+  if (!asUser && method !== "GET" && path.startsWith("/repos/")) return json({ message: "Resource not accessible by integration" }, 403);
   if (method === "GET" && path.startsWith("/app/installations?")) {
     return json([
       {
@@ -163,7 +228,8 @@ globalThis.fetch = async (input, init) => {
   const request = new Request(input, init);
   if (!request.url.startsWith(`${API}/`)) return realFetch(input, init);
   const path = request.url.slice(API.length);
-  const response = answer(request.method, path, request.headers);
+  const text = await request.text();
+  const response = answer(request.method, path, request.headers, text ? JSON.parse(text) : {});
   console.log(`[fake-github] ${request.method} ${path} -> ${response.status}`);
   return response;
 };
