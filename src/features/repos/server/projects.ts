@@ -1,5 +1,5 @@
 import type { ConfigIssue } from "@/features/config/domain/errors";
-import { ConfigV1 } from "@/features/config/domain/schema-v1";
+import { Config } from "@/features/config/domain/schema-v2";
 import type { RepoRef } from "../domain/git-provider";
 
 /** A repository as the shell needs it. `config` is as stored (jsonb): it is checked again before use. */
@@ -28,12 +28,12 @@ export type Project = {
   title: string;
   color: string | null;
   /** The last valid config; `null` when the file has never been valid. */
-  config: ConfigV1 | null;
+  config: Config | null;
   issues: ConfigIssue[];
 };
 
 function toProject(row: ProjectRow): Project {
-  const parsed = ConfigV1.safeParse(row.config);
+  const parsed = Config.safeParse(row.config);
   const config = parsed.success ? parsed.data : null;
   return {
     id: row.id,

@@ -1,5 +1,5 @@
 import type { ConfigIssue } from "@/features/config/domain/errors";
-import type { ConfigV1 } from "@/features/config/domain/schema-v1";
+import type { Config } from "@/features/config/domain/schema-v2";
 import type { ConfigFile } from "../domain/discovery";
 import type { InstallationSummary, RepoRef, RepoSummary } from "../domain/git-provider";
 
@@ -7,7 +7,7 @@ import type { InstallationSummary, RepoRef, RepoSummary } from "../domain/git-pr
 export type StoredRepo = { configFile: ConfigFile | null; configEtag: string | null; configSha: string | null; configIssues: ConfigIssue[] | null };
 
 /** What one look found. `lastValidConfig`: `undefined` keeps the previous valid config, `null` forgets it. */
-export type ConfigState = StoredRepo & { lastValidConfig: ConfigV1 | null | undefined };
+export type ConfigState = StoredRepo & { lastValidConfig: Config | null | undefined };
 
 /** What discovery needs from the database. The Drizzle implementation is tested against Postgres. */
 export type RepoStore = {

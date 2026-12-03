@@ -3,7 +3,7 @@
 > Self-hosted web app that turns each GitHub repository into a live control panel, described by a versioned `.hub.yml`.
 
 - [Agent guide](https://github.com/PerretWilliam/orrery/blob/main/docs/agents.md): writing a `.hub.yml`, widget types, errors, REST API and MCP.
-- [JSON Schema of `.hub.yml`](/schema/hub-v1.json): every field with a description and an example.
+- [JSON Schema of `.hub.yml`](/schema/hub-v1.json), and [version 2](/schema/hub-v2.json) with board and planning: every field with a description and an example.
 - [OpenAPI 3.1](/api/v1/openapi.json): the read-only REST API, authenticated by agent token.
 - [Agent skill](https://github.com/PerretWilliam/orrery/blob/main/skills/orrery-hub-yml/SKILL.md): ready-made instructions for writing a `.hub.yml`.
 - [Scope and architecture](https://github.com/PerretWilliam/orrery/blob/main/docs/scope.md)

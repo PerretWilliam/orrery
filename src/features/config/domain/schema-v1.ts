@@ -12,7 +12,7 @@ import { parseTtl, TTL_PATTERN } from "./ttl";
  * Unknown fields are rejected everywhere.
  */
 
-const field = <T extends z.ZodType>(schema: T, description: string, example: unknown): T =>
+export const field = <T extends z.ZodType>(schema: T, description: string, example: unknown): T =>
   schema.meta({ description, examples: [example] });
 
 // ---- Shared building blocks -------------------------------------------------------------------
@@ -256,47 +256,60 @@ export const sectionsOf = (page: Page): Section[] => page.sections ?? [{ title: 
 /** Every widget of a page, sections one after the other: a widget's index here is the one the API and MCP use. */
 export const widgetsOf = (page: Page) => sectionsOf(page).flatMap((section) => section.widgets);
 
+/** Every root field but `version`, shared with later versions so they only add blocks. */
+export const configFields = {
+  project: field(
+    z.strictObject({
+      name: field(z.string().min(1).max(80), "Project name shown in the tab.", "Starfall"),
+      color: field(z.string().regex(HEX_COLOR).optional(), "Accent color, as #rrggbb.", "#7c3aed"),
+    }),
+    "Project identity.",
+    { name: "Starfall", color: "#7c3aed" },
+  ),
+  sources: field(
+    z.record(z.string().regex(SOURCE_ID), Source).default({}),
+    `Data sources by id, ${LIMITS.maxSources} at most. Widgets refer to them by id.`,
+    { game_stats: { url: "https://api.starfall.example/internal/stats", ttl: "60s" } },
+  ),
+  pages: field(z.array(Page).min(1), "Pages of the dashboard. At least one.", [
+    { id: "overview", title: "Overview", widgets: [] },
+  ]),
+};
+
+type ConfigFields = z.output<z.ZodObject<typeof configFields>>;
+
+/** Raises a cross-field issue with its catalog code. */
+export const failWith = (ctx: z.RefinementCtx) => (code: ConfigIssueCode, path: (string | number)[], message: string) =>
+  ctx.addIssue({ code: "custom", path, message, params: { code } });
+
+/** Rules that span fields of `configFields`: limits, unique page ids, widget sources that exist. */
+export function checkConfig(config: ConfigFields, ctx: z.RefinementCtx): void {
+  const fail = failWith(ctx);
+  if (Object.keys(config.sources).length > LIMITS.maxSources) fail("config_limit_exceeded", ["sources"], `At most ${LIMITS.maxSources} sources`);
+  if (config.pages.reduce((n, page) => n + widgetsOf(page).length, 0) > LIMITS.maxWidgets) {
+    fail("config_limit_exceeded", ["pages"], `At most ${LIMITS.maxWidgets} widgets in total`);
+  }
+  const seen = new Set<string>();
+  config.pages.forEach((page, p) => {
+    if (seen.has(page.id)) fail("config_duplicate_page_id", ["pages", p, "id"], `Duplicate page id "${page.id}"`);
+    seen.add(page.id);
+    const groups = page.sections ? page.sections.map((section, s) => ({ widgets: section.widgets, at: ["sections", s, "widgets"] })) : [{ widgets: page.widgets ?? [], at: ["widgets"] }];
+    for (const { widgets, at } of groups) {
+      widgets.forEach((widget, w) => {
+        const ref = "source" in widget ? widget.source : undefined;
+        if (ref !== undefined && !Object.hasOwn(config.sources, ref)) {
+          fail("config_unknown_source", ["pages", p, ...at, w, "source"], `Unknown source "${ref}"`);
+        }
+      });
+    }
+  });
+}
+
 export const ConfigV1 = z
   .strictObject({
     version: field(z.literal(1), "Schema version. Always 1.", 1),
-    project: field(
-      z.strictObject({
-        name: field(z.string().min(1).max(80), "Project name shown in the tab.", "Starfall"),
-        color: field(z.string().regex(HEX_COLOR).optional(), "Accent color, as #rrggbb.", "#7c3aed"),
-      }),
-      "Project identity.",
-      { name: "Starfall", color: "#7c3aed" },
-    ),
-    sources: field(
-      z.record(z.string().regex(SOURCE_ID), Source).default({}),
-      `Data sources by id, ${LIMITS.maxSources} at most. Widgets refer to them by id.`,
-      { game_stats: { url: "https://api.starfall.example/internal/stats", ttl: "60s" } },
-    ),
-    pages: field(z.array(Page).min(1), "Pages of the dashboard. At least one.", [
-      { id: "overview", title: "Overview", widgets: [] },
-    ]),
+    ...configFields,
   })
-  .superRefine((config, ctx) => {
-    const fail = (code: ConfigIssueCode, path: (string | number)[], message: string) =>
-      ctx.addIssue({ code: "custom", path, message, params: { code } });
-    if (Object.keys(config.sources).length > LIMITS.maxSources) fail("config_limit_exceeded", ["sources"], `At most ${LIMITS.maxSources} sources`);
-    if (config.pages.reduce((n, page) => n + widgetsOf(page).length, 0) > LIMITS.maxWidgets) {
-      fail("config_limit_exceeded", ["pages"], `At most ${LIMITS.maxWidgets} widgets in total`);
-    }
-    const seen = new Set<string>();
-    config.pages.forEach((page, p) => {
-      if (seen.has(page.id)) fail("config_duplicate_page_id", ["pages", p, "id"], `Duplicate page id "${page.id}"`);
-      seen.add(page.id);
-      const groups = page.sections ? page.sections.map((section, s) => ({ widgets: section.widgets, at: ["sections", s, "widgets"] })) : [{ widgets: page.widgets ?? [], at: ["widgets"] }];
-      for (const { widgets, at } of groups) {
-        widgets.forEach((widget, w) => {
-          const ref = "source" in widget ? widget.source : undefined;
-          if (ref !== undefined && !Object.hasOwn(config.sources, ref)) {
-            fail("config_unknown_source", ["pages", p, ...at, w, "source"], `Unknown source "${ref}"`);
-          }
-        });
-      }
-    });
-  });
+  .superRefine(checkConfig);
 
 export type ConfigV1 = z.infer<typeof ConfigV1>;

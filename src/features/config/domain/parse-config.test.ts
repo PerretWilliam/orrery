@@ -203,8 +203,8 @@ describe("parseConfig YAML problems", () => {
 describe("parseConfig version", () => {
   it("requires version 1", () => {
     expect(issuesOf("project: { name: X }\n")).toEqual([{ code: "config_required", path: "version", message: "The version field is required" }]);
-    for (const version of ["2", '"1"', "0", "null", "[1]", "1.5"]) {
-      expect(issuesOf(`version: ${version}\n`)).toEqual([{ code: "config_unsupported_version", path: "version", message: "Only version 1 is supported" }]);
+    for (const version of ["3", '"1"', "0", "null", "[1]", "1.5"]) {
+      expect(issuesOf(`version: ${version}\n`)).toEqual([{ code: "config_unsupported_version", path: "version", message: "Only versions 1 and 2 are supported" }]);
     }
   });
 });
@@ -297,7 +297,7 @@ pages:
   });
 
   it("locates the version", () => {
-    expect(linesOf("# c\n\nversion: 2\n")).toEqual({ version: 3 });
+    expect(linesOf("# c\n\nversion: 3\n")).toEqual({ version: 3 });
     expect(linesOf("project: {}\n")).toEqual({ version: 1 });
   });
 });

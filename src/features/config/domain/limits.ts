@@ -7,6 +7,7 @@ export const LIMITS = {
   maxWidgets: 100,
   maxSections: 20,
   maxListItems: 50,
+  maxBoardColumns: 20,
   ttlMinSeconds: 10,
   ttlMaxSeconds: 24 * 60 * 60,
   ttlDefault: "5m",
