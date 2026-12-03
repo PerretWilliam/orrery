@@ -2,6 +2,7 @@
 // against a database and the fake GitHub of the e2e suite, signs a user in, and hands the session cookie to Lighthouse CI.
 // Usage: E2E_DATABASE_URL=postgres://... npx tsx scripts/lighthouse-tab.ts   (after `npm run build`)
 import { spawn } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 import {
   ENCRYPTION_KEYS,
   INSTANCE_URL,
@@ -67,6 +68,16 @@ async function main(): Promise<number> {
     await until("the tab with its ten widgets", async () =>
       (await (await fetch(TAB, { headers })).text()).includes("P10"),
     );
+    // Print what each run measured, so a score close to the budget can be traced to a metric from the CI log.
+    const report = (url: string) => {
+      for (const file of readdirSync(".lighthouseci").filter((name) => /^lhr-.*\.json$/.test(name))) {
+        const { categories, audits } = JSON.parse(readFileSync(`.lighthouseci/${file}`, "utf8"));
+        const metric = (id: string) => audits[id]?.displayValue ?? "?";
+        console.log(
+          `[lighthouse] ${url} score=${categories.performance.score} FCP=${metric("first-contentful-paint")} LCP=${metric("largest-contentful-paint")} TBT=${metric("total-blocking-time")} CLS=${metric("cumulative-layout-shift")} SI=${metric("speed-index")}`,
+        );
+      }
+    };
     const audit = (url: string, extra: string[] = []) =>
       new Promise<number>((resolve) =>
         spawn(
@@ -79,7 +90,10 @@ async function main(): Promise<number> {
             ...extra,
           ],
           { stdio: "inherit" },
-        ).on("close", (status) => resolve(status ?? 1)),
+        ).on("close", (status) => {
+          report(url);
+          resolve(status ?? 1);
+        }),
       );
     const tab = await audit(TAB, [
       `--collect.settings.extraHeaders=${JSON.stringify(headers)}`,
