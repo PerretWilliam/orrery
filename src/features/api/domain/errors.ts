@@ -30,6 +30,11 @@ export const API_ERRORS = {
     message: "No such project, page or widget, or you may not see it.",
     fix: "List /api/v1/projects, then follow the paths it returns.",
   },
+  write_permission_missing: {
+    status: 403,
+    message: "The GitHub App installed on this repository may not write issues and pull requests yet.",
+    fix: "An instance admin grants Issues and Pull requests (read and write) in the App's settings, then the installation's owner accepts the new permissions on GitHub. /admin shows both.",
+  },
 } as const;
 
 export type ApiErrorCode = keyof typeof API_ERRORS;

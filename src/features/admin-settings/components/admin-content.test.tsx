@@ -8,10 +8,11 @@ const currentViewer = vi.fn();
 const overview = vi.fn();
 const list = vi.fn();
 const visibleTo = vi.fn();
+const status = vi.fn();
 class Redirected extends Error {}
 class NotFound extends Error {}
 vi.mock("@/features/auth/server/runtime", () => ({ currentViewer: (h: Headers) => currentViewer(h) }));
-vi.mock("@/features/repos/server/runtime", () => ({ getProjects: () => ({ visibleTo }) }));
+vi.mock("@/features/repos/server/runtime", () => ({ getProjects: () => ({ visibleTo }), getWriteAccess: () => ({ status }) }));
 vi.mock("@/features/audit/server/runtime", () => ({ getAudit: () => ({ list }) }));
 vi.mock("../server/runtime", () => ({ getAdminSettings: () => ({ overview, isAdmin: async () => true }) }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "hub.test" }) }));
@@ -44,6 +45,7 @@ beforeEach(() => {
   overview.mockResolvedValue({ allowlist: [{ kind: "org", value: "acme" }], hosts: [], admins: ["octo"], rules: [], key: { active: "k1", pending: 0 } });
   list.mockResolvedValue([]);
   visibleTo.mockResolvedValue([]);
+  status.mockResolvedValue(null);
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -57,6 +59,7 @@ describe("AdminContent", () => {
     expect(await outcome()).toBe("404");
     expect(list).not.toHaveBeenCalled();
     expect(visibleTo).not.toHaveBeenCalled();
+    expect(status).not.toHaveBeenCalled();
   });
   it("shows the settings and the audit log", async () => {
     list.mockResolvedValue([{ id: "1", at: new Date("2026-03-04T05:06:07Z"), event: "sign_in", actor: "octo", repository: null, detail: {} }]);
@@ -65,6 +68,11 @@ describe("AdminContent", () => {
     expect(screen.getByText("org:acme")).toBeInTheDocument();
     expect(screen.getByText("sign_in")).toBeInTheDocument();
     expect(screen.getByText("Saved.")).toBeInTheDocument();
+  });
+  it("shows the GitHub App's write permissions", async () => {
+    status.mockResolvedValue({ app: { missing: [], settingsUrl: "https://github.com/settings/apps/orrery/permissions" }, installations: [{ id: 7, accountLogin: "acme", state: "pending", settingsUrl: "https://github.com/organizations/acme/settings/installations/7" }] });
+    show((await run()) as ReactElement);
+    expect(screen.getByText(/Waiting for the owner to accept/)).toBeInTheDocument();
   });
   it("copes with an audit log that says no", async () => {
     list.mockResolvedValue(null);

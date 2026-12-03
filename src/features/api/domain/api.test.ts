@@ -12,6 +12,7 @@ describe("API error catalog", () => {
       "api_invalid_request",
       "api_preview_get_only",
       "api_not_found",
+      "write_permission_missing",
     ]));
   it("answers with code, path, message and fix, uncached", async () => {
     const response = apiError("api_not_found", { "x-a": "1" }, "yaml");

@@ -36,19 +36,19 @@ describe("buildManifest", () => {
       public: false,
     });
   });
-  it("requests the six read-only permissions of the scope, and nothing else", () => {
+  it("requests the permissions of the scope, writing only issues and pull requests", () => {
     expect(manifest.default_permissions).toEqual({
       metadata: "read",
       contents: "read",
-      issues: "read",
-      pull_requests: "read",
+      issues: "write",
+      pull_requests: "write",
       actions: "read",
       members: "read",
     });
-    expect(Object.values(APP_PERMISSIONS).every((level) => level === "read")).toBe(true);
+    expect(Object.entries(APP_PERMISSIONS).filter(([, level]) => level !== "read").map(([name]) => name)).toEqual(["issues", "pull_requests"]);
   });
-  it("subscribes to the permission-related events and push", () => {
-    expect([...APP_EVENTS].sort()).toEqual(["member", "membership", "organization", "push", "repository", "team"]);
+  it("subscribes to the permission-related events, push and the issue tracker", () => {
+    expect([...APP_EVENTS].sort()).toEqual(["issue_comment", "issues", "label", "member", "membership", "milestone", "organization", "push", "repository", "team"]);
     expect(manifest.default_events).toEqual(APP_EVENTS);
   });
   it("has no webhook at all when GitHub cannot reach the instance, since it refuses even an inactive hook on localhost", () => {

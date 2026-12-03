@@ -78,7 +78,7 @@ Each error is `{code, path, message, fix}`, identical in the UI, CLI, API and MC
 
 `config_too_large`, `config_syntax`, `config_duplicate_key`, `config_multiple_documents`, `config_alias_limit`, `config_too_deep`, `config_forbidden_key`, `config_not_a_mapping`, `config_required`, `config_unsupported_version`, `config_unknown_field`, `config_invalid_value`, `config_unknown_source`, `config_duplicate_page_id`, `config_duplicate_file`, `config_limit_exceeded`, `config_page_layout`.
 
-API codes: `api_unauthorized` (401), `api_rate_limited` (429), `api_forbidden` (403), `api_invalid_request` (400), `api_preview_get_only` (400), `api_not_found` (404).
+API codes: `api_unauthorized` (401), `api_rate_limited` (429), `api_forbidden` (403), `api_invalid_request` (400), `api_preview_get_only` (400), `api_not_found` (404), `write_permission_missing` (403: the GitHub App may not write to this repository yet).
 
 ## REST API and MCP
 

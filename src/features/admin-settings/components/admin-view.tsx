@@ -6,11 +6,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { AuditEntry } from "@/features/audit/domain/events";
+import type { WriteStatus } from "@/features/repos/server/write-access";
 import { ADMIN_ERRORS, type AdminErrorCode } from "../domain/admin";
 import type { AdminSettings } from "../server/service";
 
 type Overview = NonNullable<Awaited<ReturnType<AdminSettings["overview"]>>>;
-type Props = { overview: Overview; audit: readonly AuditEntry[]; saved: boolean; error: AdminErrorCode | null };
+type Props = { overview: Overview; audit: readonly AuditEntry[]; writes: WriteStatus | null; saved: boolean; error: AdminErrorCode | null };
 
 const ACTION = "/admin/action";
 
@@ -63,8 +64,44 @@ function Section({ title, intro, children }: { title: string; intro: string; chi
   );
 }
 
+/** Whether the App and each installation may write issues and pull requests, with the GitHub pages that fix it. */
+function WritePermissions({ writes }: { writes: WriteStatus | null }) {
+  const t = useTranslations("Admin");
+  if (!writes) return <p className="text-sm text-muted-foreground">{t("writesUnavailable")}</p>;
+  const link = (href: string, text: string) => (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+      {text}
+    </a>
+  );
+  return (
+    <>
+      {writes.app.missing.length === 0 ? (
+        <p className="text-sm">{t("writesAppReady")}</p>
+      ) : (
+        <Alert>
+          <AlertTitle>{t("writesAppMissing", { permissions: writes.app.missing.join(", ") })}</AlertTitle>
+          <AlertDescription>
+            <p>{t("writesAppFix")}</p>
+            {link(writes.app.settingsUrl, t("writesAppLink"))}
+          </AlertDescription>
+        </Alert>
+      )}
+      {writes.installations.length === 0 ? <p className="text-sm text-muted-foreground">{t("writesNoInstallation")}</p> : null}
+      <ul className="flex flex-col gap-2">
+        {writes.installations.map((installation) => (
+          <li key={installation.id} className="flex flex-wrap items-center justify-between gap-2 rounded border p-2 text-sm">
+            <code>{installation.accountLogin}</code>
+            <span>{t(`writesState.${installation.state}`)}</span>
+            {installation.state === "ready" ? null : link(installation.settingsUrl, t("writesInstallationLink"))}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 /** What an instance admin may change. Every value on the page is rendered as text. */
-export function AdminView({ overview, audit, saved, error }: Props) {
+export function AdminView({ overview, audit, writes, saved, error }: Props) {
   const t = useTranslations("Admin");
   const empty = (text: string) => <p className="text-sm text-muted-foreground">{text}</p>;
   return (
@@ -79,6 +116,10 @@ export function AdminView({ overview, audit, saved, error }: Props) {
           </AlertDescription>
         </Alert>
       ) : null}
+
+      <Section title={t("writesTitle")} intro={t("writesIntro")}>
+        <WritePermissions writes={writes} />
+      </Section>
 
       <Section title={t("signInTitle")} intro={t("signInIntro")}>
         {overview.allowlist.length === 0 ? empty(t("signInEmpty")) : null}

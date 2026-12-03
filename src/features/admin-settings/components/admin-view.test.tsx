@@ -10,9 +10,39 @@ const empty = { allowlist: [], hosts: [], admins: ["octo"], rules: [], key: null
 const show = (props: Partial<Parameters<typeof AdminView>[0]> = {}) =>
   render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <AdminView overview={empty} audit={[]} saved={false} error={null} {...props} />
+      <AdminView overview={empty} audit={[]} writes={null} saved={false} error={null} {...props} />
     </NextIntlClientProvider>,
   );
+
+const ready = { missing: [], settingsUrl: "https://github.com/settings/apps/orrery/permissions" };
+const installation = (id: number, state: "ready" | "pending" | "missing") => ({ id, accountLogin: `acct${id}`, state, settingsUrl: `https://github.com/settings/installations/${id}` });
+
+describe("AdminView write permissions", () => {
+  it("says writing stays off when GitHub cannot be asked", () => {
+    show();
+    expect(screen.getByText(/writing stays off until it can/)).toBeInTheDocument();
+  });
+  it("shows a ready App and installations without a link to fix them", () => {
+    show({ writes: { app: ready, installations: [installation(1, "ready")] } });
+    expect(screen.getByText(/The App asks for Issues and Pull requests/)).toBeInTheDocument();
+    expect(screen.getByText("Can write")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Review on GitHub" })).not.toBeInTheDocument();
+  });
+  it("names what the App lacks, links to its settings and to each installation still waiting", () => {
+    show({ writes: { app: { ...ready, missing: ["issues", "pull_requests"] }, installations: [installation(1, "pending"), installation(2, "missing")] } });
+    expect(screen.getByText("The App does not ask to write: issues, pull_requests")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /App's permissions/ })).toHaveAttribute("href", ready.settingsUrl);
+    expect(screen.getByText(/Waiting for the owner to accept/)).toBeInTheDocument();
+    expect(screen.getByText("Cannot write")).toBeInTheDocument();
+    const links = screen.getAllByRole("link", { name: "Review on GitHub" });
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["https://github.com/settings/installations/1", "https://github.com/settings/installations/2"]);
+    expect(links[0]).toHaveAttribute("rel", "noopener noreferrer");
+  });
+  it("says when the App is installed nowhere", () => {
+    show({ writes: { app: ready, installations: [] } });
+    expect(screen.getByText(/not installed anywhere yet/)).toBeInTheDocument();
+  });
+});
 
 describe("AdminView", () => {
   it("says what an empty instance means in every section", () => {

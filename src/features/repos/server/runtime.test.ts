@@ -22,7 +22,7 @@ vi.mock("@/features/access/server/runtime", () => ({ getAccessPolicy: () => poli
 vi.mock("./discovery", () => ({ createDiscovery: (deps: unknown) => createDiscovery(deps) }));
 vi.mock("./poller", () => ({ startPolling: (deps: unknown) => startPolling(deps) }));
 
-import { discover, getDiscovery, getGitProvider, getProjects, startDiscovery } from "./runtime";
+import { discover, getDiscovery, getGitProvider, getProjects, getWriteAccess, startDiscovery } from "./runtime";
 
 beforeEach(() => vi.stubEnv("ORRERY_ENCRYPTION_KEYS", KEYS));
 afterEach(() => {
@@ -57,6 +57,14 @@ describe("getGitProvider", () => {
   it("does not use a key encrypted for another purpose", async () => {
     store.credentials.mockResolvedValue({ appId: "42", privateKeyCiphertext: encrypt(pem, parseKeyring(KEYS), SETTINGS_CONTEXT.clientSecret) });
     await expect(getGitProvider().listInstallations()).rejects.toThrow();
+  });
+});
+
+describe("getWriteAccess", () => {
+  it("is shared by the whole process and reads the repository store", async () => {
+    expect(getWriteAccess()).toBe(getWriteAccess());
+    Object.assign(store, { find: vi.fn(async () => null) });
+    expect(await getWriteAccess().canWrite({ owner: "acme", name: "web" })).toBe(false);
   });
 });
 
