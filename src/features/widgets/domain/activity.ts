@@ -4,7 +4,7 @@ const text = (value: unknown): value is string => typeof value === "string";
 const maybe = (value: unknown): value is string | null => value === null || typeof value === "string";
 const isItem = (value: unknown): value is ActivityItem => {
   const item = value as Record<string, unknown> | null;
-  return typeof item === "object" && item !== null && text(item.key) && text(item.title) && text(item.state) && maybe(item.by) && text(item.url) && maybe(item.at);
+  return typeof item === "object" && item !== null && text(item.key) && text(item.title) && text(item.state) && maybe(item.by) && text(item.url) && maybe(item.at) && (item.avatar === undefined || maybe(item.avatar)) && (item.bot === undefined || typeof item.bot === "boolean");
 };
 
 /** The items a GitHub widget was given. Re-checked here, so a malformed answer shows nothing rather than half a list. */

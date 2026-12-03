@@ -1,11 +1,18 @@
 import { z } from "zod";
+import { avatarUrl } from "@/features/auth/domain/avatar";
 import type { ActivityItem, ActivityRequest } from "../domain/activity";
 import type { RepoRef } from "../domain/git-provider";
 
 const enc = encodeURIComponent;
 const MAX_TEXT = 200;
 const text = z.string().transform((value) => value.slice(0, MAX_TEXT));
-const user = z.object({ login: text }).nullish();
+const user = z.object({ login: text, avatar_url: z.string().nullish(), type: z.string().nullish() }).nullish();
+
+/** Who made an item: login, avatar (only a GitHub one) and whether GitHub says it is a bot. */
+function who(account: z.infer<typeof user>) {
+  const avatar = avatarUrl(account?.avatar_url);
+  return { by: account?.login ?? null, ...(avatar ? { avatar } : {}), ...(account?.type === "Bot" ? { bot: true } : {}) };
+}
 const link = z.string().transform((url) => (url.startsWith("https://github.com/") ? url : ""));
 const date = z.string().nullish();
 
@@ -46,12 +53,12 @@ function each<T>(rows: unknown[], schema: z.ZodType<T>, map: (row: T) => Activit
 export function parseActivity({ kind, limit }: ActivityRequest, body: unknown): ActivityItem[] {
   switch (kind) {
     case "issues":
-      return each(z.array(z.unknown()).parse(body), Issue, (i) => (i.pull_request === undefined ? { key: `#${i.number}`, title: i.title, state: i.state, by: i.user?.login ?? null, url: i.html_url, at: i.updated_at ?? null } : null), limit);
+      return each(z.array(z.unknown()).parse(body), Issue, (i) => (i.pull_request === undefined ? { key: `#${i.number}`, title: i.title, state: i.state, ...who(i.user), url: i.html_url, at: i.updated_at ?? null } : null), limit);
     case "pull_requests":
-      return each(z.array(z.unknown()).parse(body), Pull, (p) => ({ key: `#${p.number}`, title: p.title, state: p.merged_at ? "merged" : p.draft ? "draft" : p.state, by: p.user?.login ?? null, url: p.html_url, at: p.updated_at ?? null }), limit);
+      return each(z.array(z.unknown()).parse(body), Pull, (p) => ({ key: `#${p.number}`, title: p.title, state: p.merged_at ? "merged" : p.draft ? "draft" : p.state, ...who(p.user), url: p.html_url, at: p.updated_at ?? null }), limit);
     case "workflow_runs":
-      return each(Runs.parse(body).workflow_runs, Run, (r) => ({ key: r.name ?? "", title: r.display_title ?? r.name ?? "", state: r.conclusion ?? r.status ?? "unknown", by: r.actor?.login ?? null, url: r.html_url, at: r.updated_at ?? null }), limit);
+      return each(Runs.parse(body).workflow_runs, Run, (r) => ({ key: r.name ?? "", title: r.display_title ?? r.name ?? "", state: r.conclusion ?? r.status ?? "unknown", ...who(r.actor), url: r.html_url, at: r.updated_at ?? null }), limit);
     case "releases":
-      return each(z.array(z.unknown()).parse(body), Release, (r) => ({ key: r.tag_name, title: r.name || r.tag_name, state: r.draft ? "draft" : r.prerelease ? "prerelease" : "released", by: r.author?.login ?? null, url: r.html_url, at: r.published_at ?? r.created_at ?? null }), limit);
+      return each(z.array(z.unknown()).parse(body), Release, (r) => ({ key: r.tag_name, title: r.name || r.tag_name, state: r.draft ? "draft" : r.prerelease ? "prerelease" : "released", ...who(r.author), url: r.html_url, at: r.published_at ?? r.created_at ?? null }), limit);
   }
 }

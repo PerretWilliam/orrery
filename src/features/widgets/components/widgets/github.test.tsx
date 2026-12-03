@@ -58,6 +58,22 @@ describe("GitHub widgets", () => {
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "timed out" } });
     expect(first()).toEqual(["#2"]);
   });
+  it("show the author's avatar through this instance, initials without one, and Bot when GitHub says so", () => {
+    const { container } = wrap(
+      <Issues
+        widget={{ type: "github.issues" } as never}
+        data={[
+          { ...items[0], avatar: "https://avatars.githubusercontent.com/u/1?v=4" },
+          { ...items[1], key: "#2", by: "dependabot[bot]", bot: true, avatar: "https://evil.test/u/1" },
+        ]}
+      />,
+    );
+    const images = [...container.querySelectorAll("img")].map((img) => img.getAttribute("src"));
+    expect(images.every((src) => src?.startsWith("/_next/image?url=https%3A%2F%2Favatars.githubusercontent.com"))).toBe(true);
+    expect(screen.getByText("DE")).toBeInTheDocument();
+    expect(screen.getByText("Bot")).toBeInTheDocument();
+    expect(screen.getAllByText("Bot")).toHaveLength(1);
+  });
   it("draw the list without a title when the file gives none", () => {
     wrap(<PullRequests widget={{ type: "github.pull_requests" } as never} data={items} />);
     expect(screen.getByText("#2 Odd link")).toBeInTheDocument();
