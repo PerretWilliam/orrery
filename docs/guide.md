@@ -86,6 +86,22 @@ pages:
 
 A page made only of GitHub lists (two or more) unfolds in the sidebar and shows one list at a time, with up to 50 entries.
 
+A longer page reads better cut into sections: each has a heading and its own widgets, in the order you write them. A page has `widgets` or `sections`, not both.
+
+```yaml
+pages:
+  - id: overview
+    title: Overview
+    sections:
+      - title: Key figures
+        widgets:
+          - { type: kpi, source: game_stats, path: data.players, label: Players }
+      - title: Delivery
+        widgets:
+          - { type: github.pull_requests, state: open }
+          - { type: github.workflow_runs, branch: main }
+```
+
 Add a data source of your own (an internal API, a status endpoint) and show it:
 
 ```yaml

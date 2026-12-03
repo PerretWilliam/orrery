@@ -19,8 +19,8 @@ const projects: ProjectLink[] = [
     archived: true,
     isPrivate: false,
     pages: [
-      { href: "/p/acme/web/overview", title: "Overview", widgets: [{ type: "kpi", title: "Players" }, { type: "table", title: undefined }], lists: [] },
-      { href: "/p/acme/web/activity", title: "Activity", widgets: [list.widget], lists: [list] },
+      { href: "/p/acme/web/overview", title: "Overview", sections: [{ title: undefined, widgets: [{ type: "kpi", title: "Players" }, { type: "table", title: undefined }] }], lists: [] },
+      { href: "/p/acme/web/activity", title: "Activity", sections: [{ title: undefined, widgets: [list.widget] }], lists: [list] },
     ],
     settingsHref: "/settings/acme/web",
   },
@@ -44,6 +44,19 @@ describe("ProjectLoading", () => {
     expect(screen.getByText("Players")).toBeInTheDocument();
     expect([...container.querySelectorAll("[data-shape]")].map((card) => card.getAttribute("data-shape"))).toEqual(["value", "rows"]);
     expect(container.querySelector('[data-layout="grid"]')).not.toBeNull();
+  });
+  it("heads the sections of a page while it loads", () => {
+    const cut: ProjectLink = { ...projects[0], pages: [{ href: "/p/acme/web/overview", title: "Overview", sections: [{ title: "Players", widgets: [{ type: "kpi", title: "Count" }] }], lists: [] }] };
+    pathname.value = "/p/acme/web/overview";
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <KnownProjects projects={[cut]}>
+          <ProjectLoading />
+        </KnownProjects>
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByRole("heading", { level: 2, name: "Players" })).toBeInTheDocument();
+    expect(screen.getByText("Count")).toBeInTheDocument();
   });
   it("gives the one list of a list page all the room", () => {
     const { container } = at("/p/acme/web/activity/issues", <ProjectLoading />);

@@ -21,6 +21,7 @@ export async function ProjectContent({ params }: { params: Params }) {
   if (!project) notFound();
   const page = project.config ? pickPage(project.config.pages, segments[0]) : null;
   if (segments[0] !== undefined && !page) notFound();
+  // A page cut into sections is read as a whole, never one list at a time.
   const lists = page ? listsOf(page.widgets) : [];
   const list = segments[1] === undefined ? lists[0] : lists.find(({ id }) => id === segments[1]);
   if (segments[1] !== undefined && !list) notFound();

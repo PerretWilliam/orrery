@@ -38,7 +38,7 @@ export type ProjectLink = {
   fullName: string;
   archived: boolean;
   isPrivate: boolean;
-  pages: readonly (Entry & { widgets: readonly KnownWidget[]; lists: readonly (Entry & { widget: KnownWidget })[] })[];
+  pages: readonly (Entry & { sections: readonly { title: string | undefined; widgets: readonly KnownWidget[] }[]; lists: readonly (Entry & { widget: KnownWidget })[] })[];
   settingsHref: string | null;
 };
 

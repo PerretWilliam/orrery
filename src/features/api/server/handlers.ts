@@ -4,6 +4,7 @@ import type { WidgetData } from "@/features/widgets/server/widget-data";
 import type { Widget, WidgetProject } from "@/features/widgets/domain/types";
 import { parseConfig } from "@/features/config/domain/parse-config";
 import { LIMITS } from "@/features/config/domain/limits";
+import { widgetsOf } from "@/features/config/domain/schema-v1";
 import { readCapped } from "@/lib/body";
 import type {
   ProxyRequest,
@@ -143,7 +144,7 @@ export function createApi({
         const pages = (project.config?.pages ?? []).map((page) => ({
           id: page.id,
           title: page.title,
-          widgets: page.widgets.map((widget, index) => ({
+          widgets: widgetsOf(page).map((widget, index) => ({
             index,
             type: widget.type,
             ...("title" in widget && widget.title
@@ -166,8 +167,8 @@ export function createApi({
     ) =>
       guard(request, async (login) => {
         const project = await projects.open(repo, login);
-        const widget = project?.config?.pages.find((page) => page.id === pageId)
-          ?.widgets[/^\d{1,4}$/.test(index) ? Number(index) : -1];
+        const page = project?.config?.pages.find((page) => page.id === pageId);
+        const widget = page && widgetsOf(page)[/^\d{1,4}$/.test(index) ? Number(index) : -1];
         if (!project?.config || !widget) return apiError("api_not_found");
         return answer(
           await widgetData.load(
@@ -195,11 +196,11 @@ export function createApi({
             { errors: parsed.issues },
             { status: 400, headers: { "cache-control": "no-store" } },
           );
-        const widget =
+        const page =
           body.page === undefined
             ? undefined
-            : parsed.config.pages.find((page) => page.id === body.page)
-                ?.widgets[body.index ?? -1];
+            : parsed.config.pages.find((page) => page.id === body.page);
+        const widget = page && widgetsOf(page)[body.index ?? -1];
         const id =
           body.page === undefined
             ? body.source

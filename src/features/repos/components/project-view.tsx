@@ -5,17 +5,20 @@ import { accentStyle } from "@/lib/accent";
 import { WidgetBoundary } from "@/features/widgets/components/widget-boundary";
 import { PageFreshness } from "@/features/widgets/components/widget-frame";
 import { WidgetGrid } from "@/features/widgets/components/widget-grid";
+import { WidgetSection } from "@/features/widgets/components/section";
+import { sectionsOf, widgetsOf } from "@/features/config/domain/schema-v1";
 import type { Project } from "../server/projects";
 import { LIST_PAGE, ProjectHeader } from "./project-header";
 
 type Page = NonNullable<Project["config"]>["pages"][number];
+type Widget = NonNullable<Page["widgets"]>[number];
 
 /** A project: its title, the problems with its config file, and the selected page, or the one `list` of it. Everything from the repository is shown as text. */
-export function ProjectView({ project, page, list }: { project: Project; page: Page | null; list?: Page["widgets"][number] }) {
+export function ProjectView({ project, page, list }: { project: Project; page: Page | null; list?: Widget }) {
   const t = useTranslations("Shell");
   // One object for the grid and the page's age, so each widget's data is asked for once.
   const target = project.config && { id: project.id, owner: project.owner, name: project.name, config: project.config };
-  const widgets = list ? [list] : (page?.widgets ?? []);
+  const widgets = list ? [list] : page ? widgetsOf(page) : [];
   return (
     <div className={list ? LIST_PAGE : "contents"} style={accentStyle(project.color)}>
       <ProjectHeader title={project.title} fullName={`${project.owner}/${project.name}`} archived={project.archived}>
@@ -45,7 +48,15 @@ export function ProjectView({ project, page, list }: { project: Project; page: P
           </AlertDescription>
         </Alert>
       ) : null}
-      {target && page ? <WidgetGrid project={target} widgets={widgets} single={list !== undefined} /> : null}
+      {target && page
+        ? list
+          ? <WidgetGrid project={target} widgets={[list]} single />
+          : sectionsOf(page).map((section, index) => (
+              <WidgetSection key={index} title={section.title}>
+                <WidgetGrid project={target} widgets={section.widgets} />
+              </WidgetSection>
+            ))
+        : null}
     </div>
   );
 }

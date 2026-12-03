@@ -239,7 +239,7 @@ describe("parseConfig schema issues", () => {
     const text = "version: 1\nproject: { name: 5 }\npages: [{ id: p, title: P }]\n";
     expect(issuesOf(text).map((i) => [i.code, i.path])).toEqual([
       ["config_invalid_value", "project.name"],
-      ["config_required", "pages[0].widgets"],
+      ["config_page_layout", "pages[0]"],
     ]);
   });
 
@@ -293,7 +293,7 @@ pages:
   });
 
   it("falls back to the closest parent (where its value starts) for a missing field", () => {
-    expect(linesOf("version: 1\nproject:\n  color: \"#fff000\"\npages:\n  - id: p\n    title: P\n")).toMatchObject({ "project.name": 3, "pages[0].widgets": 5 });
+    expect(linesOf("version: 1\nproject:\n  color: \"#fff000\"\npages:\n  - id: p\n    title: P\n")).toMatchObject({ "project.name": 3, "pages[0]": 5 });
   });
 
   it("locates the version", () => {

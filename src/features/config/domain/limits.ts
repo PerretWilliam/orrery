@@ -5,6 +5,7 @@ export const LIMITS = {
   maxAliasExpansions: 100,
   maxSources: 50,
   maxWidgets: 100,
+  maxSections: 20,
   maxListItems: 50,
   ttlMinSeconds: 10,
   ttlMaxSeconds: 24 * 60 * 60,

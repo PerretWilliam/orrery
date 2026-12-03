@@ -5,7 +5,7 @@ import type { RepoRef } from "@/features/repos/domain/git-provider";
 export type WidgetProject = RepoRef & { id: string; config: ConfigV1 };
 
 /** One widget as the parser returns it, and the props every widget renderer receives. */
-export type Widget = ConfigV1["pages"][number]["widgets"][number];
+export type Widget = NonNullable<ConfigV1["pages"][number]["widgets"]>[number];
 export type WidgetType = Widget["type"];
 export type WidgetOf<T extends WidgetType> = Extract<Widget, { type: T }>;
 /** `data` is what the widget's source answered (untrusted, read with the safe path extractor), or `null` for a widget without a source. */

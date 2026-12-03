@@ -238,8 +238,19 @@ describe("ProjectView", () => {
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
+  it("heads each section of a page, as text, with its own grid", () => {
+    const cut = ConfigV1.parse({
+      version: 1,
+      project: { name: "Starfall" },
+      pages: [{ id: "p", title: "P", sections: [{ title: "<b>Players</b>", widgets: [{ type: "markdown", content: "a" }] }, { title: "Notes", widgets: [] }] }],
+    });
+    show(<ProjectView project={project({ config: cut })} page={cut.pages[0]} />);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["<b>Players</b>", "Notes"]);
+    expect(screen.getAllByRole("list")).toHaveLength(1);
+    expect(screen.getByText("This page has no widgets yet.")).toBeInTheDocument();
+  });
   it("shows only the list asked for, outside the grid", () => {
-    show(<ProjectView project={project()} page={config.pages[1]} list={config.pages[1].widgets[0]} />);
+    show(<ProjectView project={project()} page={config.pages[1]} list={config.pages[1].widgets?.[0]} />);
     expect(screen.getByRole("list")).toHaveAttribute("data-layout", "single");
   });
   it("has no badge for an active project", () => {

@@ -21,6 +21,7 @@ export const CONFIG_ERRORS = {
   config_duplicate_page_id: { fix: "Give each page a unique `id`." },
   config_duplicate_file: { fix: "Delete .repo-hub.yml, or merge it into .hub.yml: when both exist, .hub.yml is the one used." },
   config_limit_exceeded: { fix: "Remove sources or widgets until the config is within the documented limits." },
+  config_page_layout: { fix: "Give the page a `widgets` list, or cut it into `sections` that each have a `title` and `widgets`: one of the two." },
 } as const;
 
 export type ConfigIssueCode = keyof typeof CONFIG_ERRORS;
