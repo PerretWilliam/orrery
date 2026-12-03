@@ -191,7 +191,21 @@
     "auditTitle": "Audit log",
     "auditIntro": "The 50 latest entries. Entries are kept for a year and cannot be changed.",
     "auditEmpty": "Nothing recorded yet.",
-    "auditSystem": "system"
+    "auditSystem": "system",
+    "writesTitle": "GitHub App permissions",
+    "writesIntro": "Writing issues, labels, milestones and pull request comments needs Issues and Pull requests in read and write on the App, accepted by the owner of each installation. Until then nothing can be written and the rest works as before.",
+    "writesUnavailable": "GitHub could not be asked; writing stays off until it can.",
+    "writesAppReady": "The App asks for Issues and Pull requests in read and write.",
+    "writesAppMissing": "The App does not ask to write: {permissions}",
+    "writesAppFix": "On the App's permissions page, set Issues and Pull requests to Read and write, subscribe to the Issues, Issue comment, Label and Milestone events, then save. Each installation's owner then accepts the change.",
+    "writesAppLink": "Open the App's permissions on GitHub",
+    "writesNoInstallation": "The App is not installed anywhere yet.",
+    "writesInstallationLink": "Review on GitHub",
+    "writesState": {
+      "ready": "Can write",
+      "pending": "Waiting for the owner to accept the new permissions",
+      "missing": "Cannot write"
+    }
   },
   "Tokens": {
     "title": "Agent tokens",

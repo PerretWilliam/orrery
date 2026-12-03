@@ -18,13 +18,24 @@ export type RepoSummary = RepoRef & {
   archived: boolean;
 };
 
-/** An account (organization or user) where the GitHub App is installed. */
-export type InstallationSummary = { id: number; accountLogin: string; accountType: string; suspended: boolean };
+/** GitHub permission levels by name (`issues: "write"`), as GitHub reports them. */
+export type PermissionLevels = Readonly<Record<string, string>>;
+
+/**
+ * An account (organization or user) where the GitHub App is installed. `permissions`: what its owner has accepted,
+ * which lags behind the App's own until they accept an upgrade.
+ */
+export type InstallationSummary = { id: number; accountLogin: string; accountType: string; suspended: boolean; permissions?: PermissionLevels };
+
+/** The GitHub App itself: who owns it (where its settings page lives) and the permissions it asks for. */
+export type AppSummary = { slug: string; ownerLogin: string; ownerType: string; permissions: PermissionLevels };
 
 /** `unchanged`: the ETag the caller sent still matches. `absent`: there is no such file on the default branch. */
 export type FileResult = { kind: "found"; content: string; etag: string; sha: string } | { kind: "unchanged" } | { kind: "absent" };
 
 export interface GitProviderInterface {
+  /** The App's own slug, owner and requested permissions. */
+  getApp(): Promise<AppSummary>;
   /** Installations of the App, suspended ones included (flagged). */
   listInstallations(): Promise<InstallationSummary[]>;
   /** Repositories of every active installation. Throws if any installation cannot be listed: a partial list is never returned. */

@@ -70,6 +70,24 @@ describe("the App's identity", () => {
   });
 });
 
+describe("getApp", () => {
+  it("reads the App's slug, owner and requested permissions, signed as the App", async () => {
+    const { provider, seen } = setup({
+      "GET /app": () => json({ slug: "orrery-acme", owner: { login: "acme", type: "Organization" }, permissions: { issues: "write" }, events: ["issues"] }),
+    });
+    expect(await provider.getApp()).toEqual({ slug: "orrery-acme", ownerLogin: "acme", ownerType: "Organization", permissions: { issues: "write" } });
+    expect(seen[0]!.headers.get("authorization")).toMatch(/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/);
+  });
+  it("assumes a user owner and no permissions when GitHub leaves them out", async () => {
+    const { provider } = setup({ "GET /app": () => json({ slug: "orrery", owner: { login: "octo" } }) });
+    expect(await provider.getApp()).toEqual({ slug: "orrery", ownerLogin: "octo", ownerType: "User", permissions: {} });
+  });
+  it("throws on an HTTP error or a wrong shape", async () => {
+    await expect(setup({ "GET /app": () => status(401) }).provider.getApp()).rejects.toThrow("401");
+    await expect(setup({ "GET /app": () => json({ slug: "" }) }).provider.getApp()).rejects.toThrow();
+  });
+});
+
 describe("listInstallations", () => {
   const raw = (id: number, type: string, suspended: string | null = null) => ({ id, account: { login: `acct${id}`, type }, suspended_at: suspended });
 
@@ -79,9 +97,19 @@ describe("listInstallations", () => {
       "GET /app/installations?page=2": () => json([raw(2, "User", "2026-01-01T00:00:00Z")]),
     });
     expect(await provider.listInstallations()).toEqual([
-      { id: 1, accountLogin: "acct1", accountType: "Organization", suspended: false },
-      { id: 2, accountLogin: "acct2", accountType: "User", suspended: true },
+      { id: 1, accountLogin: "acct1", accountType: "Organization", suspended: false, permissions: {} },
+      { id: 2, accountLogin: "acct2", accountType: "User", suspended: true, permissions: {} },
     ]);
+  });
+  it("reports the permissions each owner accepted, and none when GitHub sends something else", async () => {
+    const { provider } = setup({
+      "GET /app/installations?per_page=100": () =>
+        json([
+          { ...raw(1, "Organization"), permissions: { issues: "write", metadata: "read" } },
+          { ...raw(2, "User"), permissions: { issues: 3 } },
+        ]),
+    });
+    expect((await provider.listInstallations()).map((i) => i.permissions)).toEqual([{ issues: "write", metadata: "read" }, {}]);
   });
   it("rejects an answer of the wrong shape", async () => {
     const { provider } = setup({ "GET /app/installations?per_page=100": () => json([{ id: "one" }]) });

@@ -180,17 +180,22 @@ function write(method, path, body) {
   return undefined;
 }
 
+const WRITE = { metadata: "read", contents: "read", issues: "write", pull_requests: "write", actions: "read", members: "read" };
+
 function answer(method, path, headers, body) {
   const asUser = (headers.get("authorization") ?? "").startsWith("Bearer ghu_");
   const written = asUser ? write(method, path, body) : undefined;
   if (written) return written;
   if (!asUser && method !== "GET" && path.startsWith("/repos/")) return json({ message: "Resource not accessible by integration" }, 403);
+  if (method === "GET" && path === "/app")
+    return json({ slug: "orrery-e2e", owner: { login: "acme", type: "Organization" }, permissions: WRITE });
   if (method === "GET" && path.startsWith("/app/installations?")) {
     return json([
       {
         id: 7,
         account: { login: "acme", type: "Organization" },
         suspended_at: null,
+        permissions: WRITE,
       },
     ]);
   }

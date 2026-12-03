@@ -10,6 +10,7 @@ import { createProjectStore, createRepoStore } from "./drizzle-store";
 import { createProjects } from "./projects";
 import { createGitHubProvider } from "./github";
 import { startPolling } from "./poller";
+import { createWriteAccess } from "./write-access";
 
 /** The one GitHub adapter of the process: the App's id and key come from the database, the key decrypted only when needed. */
 export const getGitProvider = () =>
@@ -22,6 +23,9 @@ export const getGitProvider = () =>
       },
     }),
   );
+
+/** Whether the App may write to a repository: ask it before offering or attempting any write. */
+export const getWriteAccess = () => globalSingleton("write-access", () => createWriteAccess({ git: getGitProvider(), store: createRepoStore(getDb()) }));
 
 export const getDiscovery = () => globalSingleton("discovery", () => createDiscovery({ git: getGitProvider(), store: createRepoStore(getDb()), now: () => new Date() }));
 

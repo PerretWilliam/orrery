@@ -5,14 +5,14 @@ import { z } from "zod";
 export const APP_PERMISSIONS = {
   metadata: "read",
   contents: "read",
-  issues: "read",
-  pull_requests: "read",
+  issues: "write",
+  pull_requests: "write",
   actions: "read",
   members: "read",
 } as const;
 
 // `installation` and `installation_repositories` are always delivered to an App; these need a subscription.
-export const APP_EVENTS = ["member", "membership", "organization", "team", "repository", "push"] as const;
+export const APP_EVENTS = ["member", "membership", "organization", "team", "repository", "push", "issues", "issue_comment", "label", "milestone"] as const;
 
 const HOST = /^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:\d{1,5})?$/i;
 
@@ -28,7 +28,8 @@ export function baseUrlFrom(input: { publicUrl?: string; host?: string | null; p
 }
 
 /**
- * Read-only App. Webhooks (and the events they carry) are asked for only when the instance is reachable by GitHub
+ * Reads everything it shows; writes only issues and pull requests (labels and milestones included), always with the
+ * acting person's own token. Webhooks (and the events they carry) are asked for only when the instance is reachable by GitHub
  * (`ORRERY_PUBLIC_URL` set): GitHub refuses a hook URL it cannot reach, even an inactive one, so without one the
  * manifest has none and the hub polls instead.
  */

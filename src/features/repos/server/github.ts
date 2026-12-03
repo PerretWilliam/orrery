@@ -2,7 +2,7 @@ import { createPrivateKey, createSign, type KeyObject } from "node:crypto";
 import { z } from "zod";
 import { activityPath, parseActivity } from "./github-activity";
 import type { ActivityResult } from "../domain/activity";
-import type { FileResult, GitProviderInterface, InstallationSummary, RepoPermission, RepoRef, RepoSummary } from "../domain/git-provider";
+import type { AppSummary, FileResult, GitProviderInterface, InstallationSummary, RepoPermission, RepoRef, RepoSummary } from "../domain/git-provider";
 import { assertUnchanged, UserToken, WriteError, writeErrorFor } from "../domain/write";
 
 export const GITHUB_API = "https://api.github.com";
@@ -19,7 +19,10 @@ export type GitHubOptions = {
   now?: () => number;
 };
 
-const Installation = z.object({ id: z.number().int(), account: z.object({ login: z.string().min(1), type: z.string() }), suspended_at: z.string().nullable() });
+// A permission map GitHub leaves out or garbles reads as "none granted": never as more than it says.
+const Permissions = z.record(z.string(), z.string()).catch({});
+const Installation = z.object({ id: z.number().int(), account: z.object({ login: z.string().min(1), type: z.string() }), suspended_at: z.string().nullable(), permissions: Permissions });
+const App = z.object({ slug: z.string().min(1), owner: z.object({ login: z.string().min(1), type: z.string().catch("User") }), permissions: Permissions });
 const Repository = z.object({
   id: z.number().int(),
   name: z.string().min(1),
@@ -175,6 +178,7 @@ export function createGitHubProvider({ credentials, fetch: send, now = Date.now 
       accountLogin: i.account.login,
       accountType: i.account.type,
       suspended: i.suspended_at !== null,
+      permissions: i.permissions,
     }));
 
   async function installationFor(path: string): Promise<number> {
@@ -208,6 +212,11 @@ export function createGitHubProvider({ credentials, fetch: send, now = Date.now 
 
   return {
     listInstallations,
+
+    async getApp(): Promise<AppSummary> {
+      const app = App.parse(await json("/app", { auth: { app: true } }));
+      return { slug: app.slug, ownerLogin: app.owner.login, ownerType: app.owner.type, permissions: app.permissions };
+    },
 
     async listRepositories() {
       const found = new Map<string, number>();
