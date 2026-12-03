@@ -5,6 +5,10 @@ on:
   workflow_call:
     inputs:
       tag: { type: string, required: true, description: "Release tag, for example v0.2.0" }
+  # Republish a release by hand, for example when its automatic build failed.
+  workflow_dispatch:
+    inputs:
+      tag: { type: string, required: true, description: "Release tag to build and publish, for example v1.0.0" }
   pull_request:
     paths: [Dockerfile, .dockerignore, docker-compose.yml, .github/workflows/docker.yml]
 
@@ -27,7 +31,7 @@ jobs:
           - { platform: linux/arm64, runner: ubuntu-24.04-arm }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
+        with: { persist-credentials: false, ref: "${{ inputs.tag }}" }  # the release tag itself; empty on a pull request
       - run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"  # registry names are lowercase
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - id: meta
