@@ -1,17 +1,18 @@
 import type { RepoPermission, RepoRef } from "@/features/repos/domain/git-provider";
 
 /** What a user can do in the hub on one project. Derived only from their explicit GitHub permission on the repository. */
-export type Capability = "view" | "manage_secrets" | "manage_hosts" | "reindex";
+export type Capability = "view" | "write" | "manage_secrets" | "manage_hosts" | "reindex";
 
 const VIEW: readonly Capability[] = ["view"];
-const MANAGE: readonly Capability[] = ["view", "manage_secrets", "manage_hosts", "reindex"];
+const WRITE: readonly Capability[] = ["view", "write"];
+const MANAGE: readonly Capability[] = ["view", "write", "manage_secrets", "manage_hosts", "reindex"];
 
-// write only differs from read in V2 (Kanban edits, issue creation); V1 is read-only.
+// `write` lets the person change issues, comments, milestones and labels through the hub, always with their own token.
 const BY_PERMISSION = new Map<RepoPermission, readonly Capability[]>([
   ["none", []],
   ["read", VIEW],
   ["triage", VIEW],
-  ["write", VIEW],
+  ["write", WRITE],
   ["maintain", MANAGE],
   ["admin", MANAGE],
 ]);

@@ -28,6 +28,8 @@
     "src/features/widgets/domain/markdown.ts",
     "src/features/repos/server/github.ts",
     "src/features/repos/server/discovery.ts",
+    "src/features/mutations/domain/**/*.ts",
+    "src/features/mutations/server/mutations.ts",
     "src/lib/ssrf-guard*.ts",
     "src/lib/crypto*.ts",
     "!src/**/*.test.ts",

@@ -6,17 +6,27 @@
 
 /**
  * Error catalog of writes. Same shape and rules as the other catalogs: stable codes (never renamed or reused once
- * released), a message that never contains a token, and a suggested fix.
+ * released), a message that never contains a token, a suggested fix, and the HTTP status the REST API answers with.
  */
 export const WRITE_ERRORS = {
-  write_user_token_required: { fix: "Act with the GitHub user token of the person making the change (it starts with ghu_), never the App's installation token." },
-  write_conflict: { fix: "Reload the item, check what changed since you read it, then apply your change again." },
-  write_forbidden: { fix: "Ask a maintainer of the repository for write access, or let someone who has it make the change." },
-  write_not_found: { fix: "Check the repository, issue or milestone still exists and that you can see it." },
-  write_gone: { fix: "The item was deleted or the feature (issues, for example) is turned off on the repository: turn it back on or pick another item." },
-  write_invalid: { fix: "Fix the fields GitHub refused (an unknown label, assignee or milestone, or a missing title), then retry." },
-  write_rate_limited: { fix: "Wait for GitHub's rate limit to reset (a few minutes at most), then retry." },
-  write_host_error: { fix: "GitHub could not take the change right now. Retry later; check githubstatus.com if it persists." },
+  write_user_token_required: { status: 401, fix: "Act with the GitHub user token of the person making the change (it starts with ghu_), never the App's installation token." },
+  write_conflict: { status: 409, fix: "Reload the item, check what changed since you read it, then apply your change again." },
+  write_forbidden: { status: 403, fix: "Ask a maintainer of the repository for write access, or let someone who has it make the change." },
+  write_not_found: { status: 404, fix: "Check the repository, issue or milestone still exists and that you can see it." },
+  write_gone: { status: 410, fix: "The item was deleted or the feature (issues, for example) is turned off on the repository: turn it back on or pick another item." },
+  write_invalid: { status: 422, fix: "Fix the fields GitHub refused (an unknown label, assignee or milestone, or a missing title), then retry." },
+  write_rate_limited: { status: 429, fix: "Wait for GitHub's rate limit to reset (a few minutes at most), then retry." },
+  write_host_error: { status: 502, fix: "GitHub could not take the change right now. Retry later; check githubstatus.com if it persists." },
+  write_unauthenticated: { status: 401, fix: "Sign in with GitHub again." },
+  write_origin_invalid: { status: 403, fix: "Send the change from this site, not from another page." },
+  write_permission_missing: {
+    status: 403,
+    fix: "An instance admin grants Issues and Pull requests (read and write) in the App's settings, then the installation's owner accepts the new permissions on GitHub. /admin shows both.",
+  },
+  write_input_invalid: { status: 400, fix: "Fix the field at the given path (a title is at most 256 characters, a body at most 64 KB), then retry." },
+  write_idempotency_key_reused: { status: 422, fix: "Use a new idempotency key for a different change; reuse a key only to retry the very same change." },
+  write_throttled: { status: 429, fix: "Too many changes in a minute: wait a minute, then retry." },
+  write_agent_forbidden: { status: 403, fix: "Create a proposal instead: a person with write access approves it from the hub, and it is made with their GitHub access." },
 } as const;
 
 export type WriteErrorCode = keyof typeof WRITE_ERRORS;

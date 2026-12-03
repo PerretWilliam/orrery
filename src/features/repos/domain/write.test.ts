@@ -13,6 +13,13 @@ describe("write error catalog", () => {
       "write_invalid",
       "write_rate_limited",
       "write_host_error",
+      "write_unauthenticated",
+      "write_origin_invalid",
+      "write_permission_missing",
+      "write_input_invalid",
+      "write_idempotency_key_reused",
+      "write_throttled",
+      "write_agent_forbidden",
     ]);
   });
 
@@ -20,6 +27,7 @@ describe("write error catalog", () => {
     const error = new WriteError(code as WriteErrorCode, "message");
     expect(error).toMatchObject({ name: "WriteError", code, message: "message", path: "", fix: WRITE_ERRORS[code as WriteErrorCode].fix });
     expect(error.fix.length).toBeGreaterThan(10);
+    expect(WRITE_ERRORS[code as WriteErrorCode].status).toBeGreaterThanOrEqual(400);
   });
 });
 

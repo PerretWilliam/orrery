@@ -91,7 +91,7 @@ describe("sign-in", () => {
 describe("project visibility and capabilities", () => {
   it("gives GitHub's capabilities when no rule narrows the project", async () => {
     const { policy } = setup({ permission: "maintain" });
-    expect([...(await policy.capabilities(web, "alice"))].sort()).toEqual(["manage_hosts", "manage_secrets", "reindex", "view"]);
+    expect([...(await policy.capabilities(web, "alice"))].sort()).toEqual(["manage_hosts", "manage_secrets", "reindex", "view", "write"]);
     expect(await policy.can(web, "alice", "manage_secrets")).toBe(true);
   });
   it("gives nothing for a project the policy hides, even to a maintainer", async () => {

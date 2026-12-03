@@ -12,6 +12,8 @@ export const AUDIT_EVENTS = [
   "allowlist_changed",
   "key_rotated",
   "reindex_forced",
+  /** A change made on the Git host through the hub; detail: `action` and `number`, never the content. */
+  "write_performed",
 ] as const;
 export type AuditEventName = (typeof AUDIT_EVENTS)[number];
 
