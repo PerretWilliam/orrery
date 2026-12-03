@@ -31,6 +31,7 @@ Rules:
 - `sources`: at most 50, ids match `^[a-z][a-z0-9_]{0,63}$`. `ttl` is 10s to 24h (default 5m). A `body` needs `method: POST`.
 - Secrets are written `${NAME}`, in headers or the query only, never in the scheme, host, path or body. You can see that a secret exists, never its value.
 - `pages`: at least one, unique ids matching `^[a-z][a-z0-9-]{0,63}$`. At most 100 widgets in total. The file is at most 256 KB.
+- A page has either `widgets`, or `sections` (1 to 20), each with a `title` and its own `widgets`, shown under that heading in that order. Widget indexes in the API and MCP count across sections, in order.
 - Paths (`path`, `x`, `y`, ...) are plain paths such as `data.items[0].name`. No wildcards, no expressions.
 
 ### Widget types
@@ -75,7 +76,7 @@ ORRERY_URL=https://hub.example ORRERY_TOKEN=orr_... \
 
 Each error is `{code, path, message, fix}`, identical in the UI, CLI, API and MCP. Apply the `fix`, then validate again. Codes are never renamed. Config codes:
 
-`config_too_large`, `config_syntax`, `config_duplicate_key`, `config_multiple_documents`, `config_alias_limit`, `config_too_deep`, `config_forbidden_key`, `config_not_a_mapping`, `config_required`, `config_unsupported_version`, `config_unknown_field`, `config_invalid_value`, `config_unknown_source`, `config_duplicate_page_id`, `config_duplicate_file`, `config_limit_exceeded`.
+`config_too_large`, `config_syntax`, `config_duplicate_key`, `config_multiple_documents`, `config_alias_limit`, `config_too_deep`, `config_forbidden_key`, `config_not_a_mapping`, `config_required`, `config_unsupported_version`, `config_unknown_field`, `config_invalid_value`, `config_unknown_source`, `config_duplicate_page_id`, `config_duplicate_file`, `config_limit_exceeded`, `config_page_layout`.
 
 API codes: `api_unauthorized` (401), `api_rate_limited` (429), `api_forbidden` (403), `api_invalid_request` (400), `api_preview_get_only` (400), `api_not_found` (404).
 

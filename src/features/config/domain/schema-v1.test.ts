@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { LIMITS } from "./limits";
-import { ConfigV1, WIDGET_TYPES } from "./schema-v1";
+import { sectionsOf, widgetsOf, ConfigV1, WIDGET_TYPES } from "./schema-v1";
 
 const base = { version: 1, project: { name: "Starfall" }, pages: [{ id: "overview", title: "Overview", widgets: [] }] };
 const withWidgets = (...widgets: unknown[]) => ({ ...base, sources: { s: { url: "https://a.example/x" } }, pages: [{ id: "p", title: "P", widgets }] });
@@ -47,13 +47,13 @@ describe("ConfigV1 valid configs", () => {
   it("accepts the scope sample and fills defaults", () => {
     const result = ConfigV1.parse(sample);
     expect(result.sources.game_stats.method).toBe("GET");
-    expect(result.pages[0].widgets[1]).toEqual({ type: "github.pull_requests", state: "open", limit: 10 });
+    expect(result.pages[0].widgets?.[1]).toEqual({ type: "github.pull_requests", state: "open", limit: 10 });
   });
 
   it("defaults widget options", () => {
-    const [table] = ConfigV1.parse(withWidgets({ type: "table", source: "s", path: "a", columns: [{ header: "H", path: "p" }] })).pages[0].widgets;
+    const [table] = ConfigV1.parse(withWidgets({ type: "table", source: "s", path: "a", columns: [{ header: "H", path: "p" }] })).pages[0].widgets ?? [];
     expect(table).toMatchObject({ searchable: true, columns: [{ format: "text" }] });
-    expect(ConfigV1.parse(withWidgets({ type: "github.issues" })).pages[0].widgets[0]).toMatchObject({ state: "open", limit: 10 });
+    expect(ConfigV1.parse(withWidgets({ type: "github.issues" })).pages[0].widgets?.[0]).toMatchObject({ state: "open", limit: 10 });
   });
 
   it("defaults sources, method and ttl", () => {
@@ -68,7 +68,7 @@ describe("ConfigV1 valid configs", () => {
 
   it("accepts the colours of a badge column, by value", () => {
     const column = { header: "H", path: "p", format: "badge", colors: { active: "green", "on hold": "orange" } };
-    const [table] = ConfigV1.parse(withWidgets({ type: "table", source: "s", path: "a", columns: [column] })).pages[0].widgets;
+    const [table] = ConfigV1.parse(withWidgets({ type: "table", source: "s", path: "a", columns: [column] })).pages[0].widgets ?? [];
     expect(table).toMatchObject({ columns: [column] });
   });
   it("rejects a colour that is not one of the names, and colours outside a badge column", () => {
@@ -201,6 +201,26 @@ describe("ConfigV1 rejects invalid configs", () => {
     rejects(withWidgets({ type: "github.issues", repo: "a/b" }), "pages.0.widgets.0");
   });
 
+  it("cuts a page into headed sections, whose widgets count as the page's, in order", () => {
+    const page = { id: "p", title: "P", sections: [{ title: "Players", widgets: [kpi] }, { title: "Notes", widgets: [{ type: "markdown", content: "hi" }] }] };
+    const config = ConfigV1.parse({ ...base, sources: { s: { url: "https://a.example/x" } }, pages: [page] });
+    expect(sectionsOf(config.pages[0]).map((section) => section.title)).toEqual(["Players", "Notes"]);
+    expect(widgetsOf(config.pages[0]).map((widget) => widget.type)).toEqual(["kpi", "markdown"]);
+    expect(sectionsOf(ConfigV1.parse(withWidgets(kpi)).pages[0])).toEqual([{ title: undefined, widgets: [expect.objectContaining({ type: "kpi" })] }]);
+    expect(widgetsOf({ id: "p", title: "P" })).toEqual([]);
+  });
+  it("asks a page for widgets or sections, never both or neither, and checks the sources inside sections", () => {
+    const at = (page: object) => ({ ...base, sources: { s: { url: "https://a.example/x" } }, pages: [{ id: "p", title: "P", ...page }] });
+    const section = { title: "S", widgets: [kpi] };
+    rejects(at({}), "pages.0: A page needs either widgets or sections");
+    rejects(at({ widgets: [kpi], sections: [section] }), "pages.0: A page needs either widgets or sections");
+    rejects(at({ sections: [] }), "pages.0.sections");
+    rejects(at({ sections: [{ widgets: [kpi] }] }), "pages.0.sections.0.title");
+    rejects(at({ sections: [{ title: "S", widgets: [kpi], extra: 1 }] }), "pages.0.sections.0");
+    rejects(at({ sections: Array.from({ length: 21 }, () => section) }), "pages.0.sections");
+    rejects(at({ sections: [{ title: "S", widgets: [{ ...kpi, source: "nope" }] }] }), "pages.0.sections.0.widgets.0.source");
+    rejects(at({ sections: Array.from({ length: 11 }, () => ({ title: "S", widgets: Array.from({ length: 10 }, () => kpi) })) }), "pages: At most");
+  });
   it("rejects widgets pointing to unknown sources, including inherited names", () => {
     rejects(withWidgets({ ...kpi, source: "nope" }), "pages.0.widgets.0.source");
     rejects(withWidgets({ ...kpi, source: "constructor" }), "pages.0.widgets.0.source");

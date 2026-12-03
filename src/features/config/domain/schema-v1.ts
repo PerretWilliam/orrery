@@ -224,13 +224,37 @@ export const WIDGET_TYPES: readonly string[] = Widget.options.map((option) => op
 
 // ---- Root -------------------------------------------------------------------------------------
 
+const widgets = field(z.array(Widget).max(LIMITS.maxWidgets), "Widgets, in display order.", [{ type: "github.pull_requests", state: "open" }]);
+
+const Section = z.strictObject({
+  title: field(z.string().min(1).max(80), "Heading of the section.", "Players"),
+  widgets,
+});
+
 const Page = z.strictObject({
   id: field(z.string().regex(PAGE_ID), "Unique page id, used in the tab URL.", "overview"),
   title: field(z.string().min(1).max(80), "Page title.", "Overview"),
-  widgets: field(z.array(Widget).max(LIMITS.maxWidgets), "Widgets of the page, in display order.", [
-    { type: "github.pull_requests", state: "open" },
-  ]),
+  widgets: widgets.optional(),
+  sections: field(
+    z.array(Section).min(1).max(LIMITS.maxSections).optional(),
+    "The page cut into headed groups of widgets, in display order. A page has `widgets` or `sections`, not both.",
+    [{ title: "Players", widgets: [{ type: "kpi", source: "game_stats", path: "data.players", label: "Players" }] }],
+  ),
+}).superRefine((page, ctx) => {
+  // Checked on the page itself, so that it is reported even when another part of the file is wrong.
+  if ((page.widgets === undefined) === (page.sections === undefined)) {
+    ctx.addIssue({ code: "custom", path: [], message: "A page needs either widgets or sections, and not both", params: { code: "config_page_layout" } });
+  }
 });
+
+type Page = z.infer<typeof Page>;
+export type Section = { title: string | undefined; widgets: NonNullable<Page["widgets"]> };
+
+/** The sections of a page; a page of plain `widgets` is one section without a heading. */
+export const sectionsOf = (page: Page): Section[] => page.sections ?? [{ title: undefined, widgets: page.widgets ?? [] }];
+
+/** Every widget of a page, sections one after the other: a widget's index here is the one the API and MCP use. */
+export const widgetsOf = (page: Page) => sectionsOf(page).flatMap((section) => section.widgets);
 
 export const ConfigV1 = z
   .strictObject({
@@ -256,19 +280,22 @@ export const ConfigV1 = z
     const fail = (code: ConfigIssueCode, path: (string | number)[], message: string) =>
       ctx.addIssue({ code: "custom", path, message, params: { code } });
     if (Object.keys(config.sources).length > LIMITS.maxSources) fail("config_limit_exceeded", ["sources"], `At most ${LIMITS.maxSources} sources`);
-    if (config.pages.reduce((n, page) => n + page.widgets.length, 0) > LIMITS.maxWidgets) {
+    if (config.pages.reduce((n, page) => n + widgetsOf(page).length, 0) > LIMITS.maxWidgets) {
       fail("config_limit_exceeded", ["pages"], `At most ${LIMITS.maxWidgets} widgets in total`);
     }
     const seen = new Set<string>();
     config.pages.forEach((page, p) => {
       if (seen.has(page.id)) fail("config_duplicate_page_id", ["pages", p, "id"], `Duplicate page id "${page.id}"`);
       seen.add(page.id);
-      page.widgets.forEach((widget, w) => {
-        const ref = "source" in widget ? widget.source : undefined;
-        if (ref !== undefined && !Object.hasOwn(config.sources, ref)) {
-          fail("config_unknown_source", ["pages", p, "widgets", w, "source"], `Unknown source "${ref}"`);
-        }
-      });
+      const groups = page.sections ? page.sections.map((section, s) => ({ widgets: section.widgets, at: ["sections", s, "widgets"] })) : [{ widgets: page.widgets ?? [], at: ["widgets"] }];
+      for (const { widgets, at } of groups) {
+        widgets.forEach((widget, w) => {
+          const ref = "source" in widget ? widget.source : undefined;
+          if (ref !== undefined && !Object.hasOwn(config.sources, ref)) {
+            fail("config_unknown_source", ["pages", p, ...at, w, "source"], `Unknown source "${ref}"`);
+          }
+        });
+      }
     });
   });
 

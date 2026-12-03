@@ -6,6 +6,7 @@ import type { Viewer } from "@/features/auth/domain/profile";
 import { settingsPath } from "@/features/project-settings/domain/hosts";
 import { headingOf } from "@/features/widgets/domain/heading";
 import { listsOf } from "@/features/widgets/domain/lists";
+import { sectionsOf } from "@/features/config/domain/schema-v1";
 import type { Widget } from "@/features/widgets/domain/types";
 import { projectPath } from "../domain/project";
 import type { ListedProject } from "../server/projects";
@@ -34,9 +35,9 @@ export function AppShell({ viewer, projects, children }: Props) {
     pages: project.config?.pages.map((page) => ({
       href: projectPath(project, page.id),
       title: page.title,
-      widgets: page.widgets.map(known),
+      sections: sectionsOf(page).map((section) => ({ title: section.title, widgets: section.widgets.map(known) })),
       lists: listsOf(page.widgets).map(({ id, kind, widget }) => ({ href: projectPath(project, page.id, id), title: ("title" in widget ? widget.title : undefined) ?? t(`lists.${kind}`), widget: known(widget) })),
-    })) ?? [{ href: projectPath(project), title: t("overview"), widgets: [], lists: [] }],
+    })) ?? [{ href: projectPath(project), title: t("overview"), sections: [], lists: [] }],
     settingsHref: project.canManage ? settingsPath(project) : null,
   }));
   return (

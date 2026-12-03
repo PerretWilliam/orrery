@@ -13,6 +13,7 @@ describe("listsOf", () => {
       ["releases", "releases"],
     ]);
   });
+  it("has none for a page cut into sections", () => expect(listsOf(undefined)).toEqual([]));
   it("keeps each widget as the file wrote it, but asks for the most a list may hold", () => {
     const page = [{ type: "github.issues", state: "all" }, { type: "github.releases", limit: 5 }];
     expect(listsOf(page).map((list) => list.widget)).toEqual([

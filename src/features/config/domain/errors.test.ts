@@ -13,6 +13,7 @@ const RELEASED = [
   "config_limit_exceeded",
   "config_multiple_documents",
   "config_not_a_mapping",
+  "config_page_layout",
   "config_required",
   "config_syntax",
   "config_too_deep",

@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createContext, Suspense, useContext } from "react";
 import { GridFrame } from "@/features/widgets/components/grid-frame";
+import { WidgetSection } from "@/features/widgets/components/section";
 import { WidgetLoading } from "@/features/widgets/components/widget-states";
 import { accentStyle } from "@/lib/accent";
 import { currentEntry } from "../domain/nav";
@@ -26,9 +27,9 @@ function useTarget() {
     if (entry === undefined) break;
     if (project.settingsHref === entry) return { project };
     for (const page of project.pages) {
-      if (page.href === entry) return { project, widgets: page.widgets, single: false };
+      if (page.href === entry) return { project, sections: page.sections };
       const list = page.lists.find(({ href }) => href === entry);
-      if (list) return { project, widgets: [list.widget], single: true };
+      if (list) return { project, list: list.widget };
     }
   }
   return undefined;
@@ -36,15 +37,24 @@ function useTarget() {
 
 function KnownPage() {
   const target = useTarget();
-  if (!target?.widgets) return <ProjectSkeleton />;
-  const { project, widgets, single } = target;
+  if (!target || !("sections" in target || "list" in target)) return <ProjectSkeleton />;
+  const { project } = target;
+  const cards = (widget: { type: string; title: string | undefined }) => <WidgetLoading type={widget.type} title={widget.title} />;
   return (
     <div style={accentStyle(project.color)}>
-      <Loading className={single ? LIST_PAGE : "flex flex-col gap-6"}>
+      <Loading className={target.list ? LIST_PAGE : "flex flex-col gap-6"}>
         <ProjectHeader title={project.title} fullName={project.fullName} archived={project.archived} />
-        <GridFrame widgets={widgets} single={single}>
-          {(widget) => <WidgetLoading type={widget.type} title={widget.title} />}
-        </GridFrame>
+        {target.list ? (
+          <GridFrame widgets={[target.list]} single>
+            {cards}
+          </GridFrame>
+        ) : (
+          target.sections?.map((section, index) => (
+            <WidgetSection key={index} title={section.title}>
+              <GridFrame widgets={section.widgets}>{cards}</GridFrame>
+            </WidgetSection>
+          ))
+        )}
       </Loading>
     </div>
   );
