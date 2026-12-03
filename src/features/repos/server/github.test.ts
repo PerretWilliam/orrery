@@ -364,6 +364,42 @@ describe("getActivity", () => {
   });
 });
 
+describe("listTracker", () => {
+  const W = "/repos/acme/web";
+  const routes = (extra: Record<string, (seen: Seen) => Response>) => ({ ...installationOfRepo, ...tokenFor(7), ...extra });
+  const issue = { number: 3, title: "Crash", body: null, state: "open", labels: [{ name: "bug" }], assignees: [], milestone: null, updated_at: "2026-05-01T00:00:00Z", html_url: "u" };
+  const milestone = { number: 1, title: "v1", description: null, state: "open", due_on: null, updated_at: "2026-05-01T00:00:00Z", html_url: "u" };
+  const label = { name: "bug", color: "d73a4a", description: null };
+  const ISSUES = `GET ${W}/issues?state=all&sort=updated&direction=desc&per_page=100`;
+
+  it("lists every issue as the App, newest change first, across pages, without the pull requests", async () => {
+    const { provider, seen } = setup(
+      routes({
+        [ISSUES]: () => json([issue, { ...issue, number: 4, pull_request: {} }], { headers: { etag: 'W/"i1"', link: `<${GITHUB_API}${W}/issues?page=2>; rel="next"` } }),
+        [`GET ${W}/issues?page=2`]: () => json([{ ...issue, number: 1 }]),
+      }),
+    );
+    const listed = await provider.listTracker(repo, "issues");
+    expect(listed).toMatchObject({ kind: "found", etag: 'W/"i1"', items: [{ number: 3, labels: ["bug"] }, { number: 1 }] });
+    expect(seen.at(-1)!.headers.get("authorization")).toBe("Bearer ghs_7");
+  });
+  it("lists milestones and labels", async () => {
+    const { provider } = setup(routes({ [`GET ${W}/milestones?state=all&per_page=100`]: () => json([milestone]), [`GET ${W}/labels?per_page=100`]: () => json([label]) }));
+    expect(await provider.listTracker(repo, "milestones")).toEqual({ kind: "found", etag: "", items: [{ number: 1, title: "v1", description: null, state: "open", dueOn: null, updatedAt: "2026-05-01T00:00:00Z", url: "u" }] });
+    expect(await provider.listTracker(repo, "labels")).toEqual({ kind: "found", etag: "", items: [label] });
+  });
+  it("sends the ETag it has and reports an unchanged list", async () => {
+    const { provider, seen } = setup(routes({ [ISSUES]: () => status(304) }));
+    expect(await provider.listTracker(repo, "issues", 'W/"i1"')).toEqual({ kind: "unchanged" });
+    expect(seen.at(-1)!.headers.get("if-none-match")).toBe('W/"i1"');
+  });
+  it("throws when GitHub cannot answer, sends the wrong shape or paginates elsewhere", async () => {
+    await expect(setup(routes({ [ISSUES]: () => status(410) })).provider.listTracker(repo, "issues")).rejects.toThrow("410");
+    await expect(setup(routes({ [ISSUES]: () => json([{ number: "x" }]) })).provider.listTracker(repo, "issues")).rejects.toThrow();
+    await expect(setup(routes({ [ISSUES]: () => json([], { headers: { link: '<https://evil.test/p2>; rel="next"' } }) })).provider.listTracker(repo, "issues")).rejects.toThrow("foreign host");
+  });
+});
+
 describe("writes", () => {
   const actor = UserToken.from("ghu_alice");
   const W = "/repos/acme/web";

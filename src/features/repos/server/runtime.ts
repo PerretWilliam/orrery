@@ -1,3 +1,4 @@
+import { getIssueMirror } from "@/features/issues/server/runtime";
 import { SETTINGS_CONTEXT } from "@/features/setup/server/service";
 import { decrypt, keyringFromEnv } from "@/lib/crypto";
 import { getDb } from "@/lib/db/instance";
@@ -29,11 +30,23 @@ export const getWriteAccess = () => globalSingleton("write-access", () => create
 
 export const getDiscovery = () => globalSingleton("discovery", () => createDiscovery({ git: getGitProvider(), store: createRepoStore(getDb()), now: () => new Date() }));
 
+/** A discovery run, then a poll of the issue mirror of what it found (new projects included). */
+async function syncAll() {
+  const report = await getDiscovery().syncAll();
+  await getIssueMirror().sync("all");
+  return report;
+}
+
 /** Starts a look in the background, for the webhook: its answer to GitHub never waits for it, and a failure is only logged. */
 export function discover(target: RepoRef | "all"): void {
   void (async () => {
     try {
-      await (target === "all" ? getDiscovery().syncAll() : getDiscovery().refresh(target));
+      if (target === "all") await syncAll();
+      else {
+        await getDiscovery().refresh(target);
+        // A push can make a repository a project: its mirror is filled (ETags make it cheap otherwise).
+        await getIssueMirror().sync(target);
+      }
     } catch (error) {
       log("warn", "repository discovery failed", { error: error instanceof Error ? error.message : "unknown error" });
     }
@@ -43,7 +56,7 @@ export function discover(target: RepoRef | "all"): void {
 /** Called once at startup. Polls every few minutes, or looks once and waits for webhooks when `ORRERY_PUBLIC_URL` is set. */
 export const startDiscovery = (): (() => void) =>
   startPolling({
-    syncAll: () => getDiscovery().syncAll(),
+    syncAll,
     settings: () => createRepoStore(getDb()).settings(),
     webhooks: Boolean(process.env.ORRERY_PUBLIC_URL),
     schedule: (task, ms) => {

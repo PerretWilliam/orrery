@@ -35,6 +35,8 @@ export const coverageExclude = [
   "src/features/admin-settings/server/drizzle-store.ts",
   // Drizzle implementation of the agent tokens store: SQL only, exercised on a real Postgres by tests/integration/tokens-store.test.ts.
   "src/features/agents/server/drizzle-store.ts",
+  // Drizzle implementation of the issue mirror store: SQL only, exercised on a real Postgres by tests/integration/issue-mirror-store.test.ts.
+  "src/features/issues/server/drizzle-store.ts",
   // Tests themselves and setup.
   "src/**/*.test.{ts,tsx}",
 ];

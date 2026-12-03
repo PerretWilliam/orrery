@@ -29,6 +29,13 @@
       "when": 1795611023687,
       "tag": "0003_audit_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796337023778,
+      "tag": "0004_issue_mirror",
+      "breakpoints": true
     }
   ]
 }

@@ -2,7 +2,7 @@ import { createPrivateKey, createSign, type KeyObject } from "node:crypto";
 import { z } from "zod";
 import { activityPath, parseActivity } from "./github-activity";
 import type { ActivityResult } from "../domain/activity";
-import type { AppSummary, FileResult, GitProviderInterface, InstallationSummary, RepoPermission, RepoRef, RepoSummary } from "../domain/git-provider";
+import type { AppSummary, FileResult, GitProviderInterface, InstallationSummary, Listed, RepoPermission, RepoRef, RepoSummary, TrackerLists } from "../domain/git-provider";
 import { assertUnchanged, UserToken, WriteError, writeErrorFor } from "../domain/write";
 
 export const GITHUB_API = "https://api.github.com";
@@ -78,6 +78,17 @@ const toMilestone = (raw: unknown) => {
   return { number: m.number, title: m.title, description: m.description, state: m.state, dueOn: m.due_on, updatedAt: m.updated_at, url: m.html_url };
 };
 const toLabel = (raw: unknown) => LabelRow.parse(raw);
+
+/** What the mirror lists, newest change first for issues so a change anywhere changes the first page and its ETag. */
+const TRACKER: { [K in keyof TrackerLists]: { path: string; parse: (page: unknown) => TrackerLists[K][] } } = {
+  issues: {
+    path: "issues?state=all&sort=updated&direction=desc&per_page=100",
+    // The issues endpoint also lists pull requests; they are not issues for the hub.
+    parse: (page) => z.array(z.record(z.string(), z.unknown())).parse(page).filter((row) => !("pull_request" in row)).map(toIssue),
+  },
+  milestones: { path: "milestones?state=all&per_page=100", parse: (page) => z.array(z.unknown()).parse(page).map(toMilestone) },
+  labels: { path: "labels?per_page=100", parse: (page) => z.array(z.unknown()).parse(page).map(toLabel) },
+};
 
 const b64url = (data: string | Buffer) => Buffer.from(data).toString("base64url");
 const enc = encodeURIComponent;
@@ -166,10 +177,15 @@ export function createGitHubProvider({ credentials, fetch: send, now = Date.now 
       if (page === MAX_PAGES) throw new Error("GitHub returned more pages than the hub reads");
       const response: Response = await call(next, { auth }, [200]);
       out.push(...items(await response.json()));
-      next = /<([^>]+)>;\s*rel="next"/.exec(response.headers.get("link") ?? "")?.[1];
-      if (next && !next.startsWith(`${GITHUB_API}/`)) throw new Error("GitHub paginated to a foreign host");
+      next = nextPage(response);
     }
     return out;
+  }
+
+  function nextPage(response: Response): string | undefined {
+    const next = /<([^>]+)>;\s*rel="next"/.exec(response.headers.get("link") ?? "")?.[1];
+    if (next && !next.startsWith(`${GITHUB_API}/`)) throw new Error("GitHub paginated to a foreign host");
+    return next;
   }
 
   const listInstallations = async (): Promise<InstallationSummary[]> =>
@@ -285,6 +301,19 @@ export function createGitHubProvider({ credentials, fetch: send, now = Date.now 
       const response = await call(activityPath(repo, request), { auth, etag }, [200, 304]);
       if (response.status === 304) return { kind: "unchanged" };
       return { kind: "found", items: parseActivity(request, await response.json()), etag: response.headers.get("etag") ?? "" };
+    },
+
+    async listTracker<K extends keyof TrackerLists>(repo: RepoRef, kind: K, etag?: string): Promise<Listed<TrackerLists[K]>> {
+      const auth = { installation: await repoInstallation(repo) };
+      const { path, parse } = Reflect.get(TRACKER, kind) as (typeof TRACKER)[K];
+      // Only the first page is conditional: its ETag stands for the whole list (any issue change moves it to the top).
+      // ponytail: a deleted issue on a later page leaves page one as it was; the webhook covers deletions.
+      const first = await call(`${repoPath(repo)}/${path}`, { auth, etag }, [200, 304]);
+      if (first.status === 304) return { kind: "unchanged" };
+      const items = parse(await first.json());
+      const next = nextPage(first);
+      if (next) items.push(...(await pages(next, auth, parse)));
+      return { kind: "found", items, etag: first.headers.get("etag") ?? "" };
     },
 
     async createIssue(actor, repo, issue) {

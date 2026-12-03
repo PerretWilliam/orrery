@@ -18,7 +18,7 @@ describe("schema design rules", () => {
     expect(tables.map((t) => getTableConfig(t).name).sort()).toEqual(
       [
         "account", "agent_tokens", "audit_log", "github_installations", "http_cache", "instance_admins",
-        "instance_allowed_hosts", "instance_settings", "permission_cache", "project_allowed_hosts", "project_rules",
+        "instance_allowed_hosts", "instance_settings", "mirror_sync", "mirrored_issues", "mirrored_labels", "mirrored_milestones", "permission_cache", "project_allowed_hosts", "project_rules",
         "repositories", "secrets", "session", "sign_in_allowlist", "user", "verification", "webhook_deliveries",
       ].sort(),
     );

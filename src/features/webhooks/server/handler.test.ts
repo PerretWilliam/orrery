@@ -14,6 +14,7 @@ function setup(overrides: Partial<WebhookDeps> = {}) {
     claim: vi.fn(async (id: string) => (seen.has(id) ? false : (seen.add(id), true))),
     invalidate: vi.fn(),
     discover: vi.fn(),
+    mirror: vi.fn(async () => {}),
     now: () => NOW,
     ...overrides,
   };
@@ -98,6 +99,39 @@ describe("push", () => {
     const { handle, deps } = setup();
     expect((await handle(delivery(push(), { event: "push", secret: "other" }))).status).toBe(401);
     expect(deps.discover).not.toHaveBeenCalled();
+  });
+});
+
+describe("issue mirror events", () => {
+  const issues = { action: "labeled", repository, issue: { number: 1 } };
+
+  it("hands issues, milestone and label deliveries to the mirror, and nothing else", async () => {
+    for (const event of ["issues", "milestone", "label"]) {
+      const { handle, deps } = setup();
+      const response = await handle(delivery(issues, { event }));
+      expect(await response.json()).toEqual({ ok: true, event, mirrored: true });
+      expect(deps.mirror).toHaveBeenCalledExactlyOnceWith(event, issues);
+      expect(deps.claim).toHaveBeenCalledWith("d-1", event, NOW);
+      expect(deps.invalidate).not.toHaveBeenCalled();
+      expect(deps.discover).not.toHaveBeenCalled();
+    }
+  });
+  it("reports a replay, the mirror being idempotent", async () => {
+    const { handle } = setup();
+    await handle(delivery(issues, { event: "issues" }));
+    expect(await (await handle(delivery(issues, { event: "issues" }))).json()).toEqual({ ok: true, event: "issues", duplicate: true });
+  });
+  it("does not record a delivery the mirror could not save, so GitHub can redeliver it", async () => {
+    const { handle, deps } = setup({ mirror: vi.fn(async () => Promise.reject(new Error("db down"))) });
+    const response = await handle(delivery(issues, { event: "issues" }));
+    expect(response.status).toBe(503);
+    expect((await response.json()).error).toMatchObject({ code: "webhook_store_unavailable", path: "$" });
+    expect(deps.claim).not.toHaveBeenCalled();
+  });
+  it("is refused without a valid signature", async () => {
+    const { handle, deps } = setup();
+    expect((await handle(delivery(issues, { event: "issues", secret: "other" }))).status).toBe(401);
+    expect(deps.mirror).not.toHaveBeenCalled();
   });
 });
 

@@ -12,6 +12,8 @@ const discovery = { syncAll: vi.fn(), refresh: vi.fn() };
 const createDiscovery = vi.fn((...[]: [unknown]) => discovery);
 const startPolling = vi.fn((...[]: [unknown]) => () => {});
 vi.mock("@/lib/db/instance", () => ({ getDb: () => "db" }));
+const mirror = { sync: vi.fn(async () => {}) };
+vi.mock("@/features/issues/server/runtime", () => ({ getIssueMirror: () => mirror }));
 const projectStore = { listConfigured: vi.fn(), view: vi.fn() };
 const policy = { can: vi.fn() };
 vi.mock("./drizzle-store", () => ({
@@ -84,7 +86,9 @@ describe("discover", () => {
     discovery.refresh.mockResolvedValue({});
     discover("all");
     discover({ owner: "acme", name: "web" });
-    await vi.waitFor(() => expect(discovery.refresh).toHaveBeenCalledWith({ owner: "acme", name: "web" }));
+    await vi.waitFor(() => expect(mirror.sync).toHaveBeenCalledWith({ owner: "acme", name: "web" }));
+    expect(discovery.refresh).toHaveBeenCalledWith({ owner: "acme", name: "web" });
+    await vi.waitFor(() => expect(mirror.sync).toHaveBeenCalledWith("all"));
     expect(discovery.syncAll).toHaveBeenCalledTimes(1);
   });
   it("logs a failure instead of throwing", async () => {
@@ -111,6 +115,7 @@ describe("startDiscovery", () => {
     expect(deps.webhooks).toBe(false);
     expect(await deps.settings()).toEqual({ setup: true, pollIntervalSeconds: 300 });
     expect(await deps.syncAll()).toBe("report");
+    expect(mirror.sync).toHaveBeenCalledWith("all");
   });
   it("leaves it to the webhook when the hub has a public URL", () => {
     vi.stubEnv("ORRERY_PUBLIC_URL", "https://hub.example.com");

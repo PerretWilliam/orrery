@@ -1,3 +1,4 @@
+import { getIssueMirror } from "@/features/issues/server/runtime";
 import { invalidatePermissions } from "@/features/access/server/registry";
 import { discover } from "@/features/repos/server/runtime";
 import { SETTINGS_CONTEXT } from "@/features/setup/server/service";
@@ -17,6 +18,7 @@ export function getWebhookHandler() {
     claim: (deliveryId, event, now) => store.claimDelivery(deliveryId, event, now),
     invalidate: invalidatePermissions,
     discover,
+    mirror: (event, payload) => getIssueMirror().applyEvent(event, payload),
     now: () => new Date(),
   });
 }
