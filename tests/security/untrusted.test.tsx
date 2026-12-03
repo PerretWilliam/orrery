@@ -1,12 +1,14 @@
 import { NextIntlClientProvider } from "next-intl";
 import { renderToString } from "react-dom/server";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { extractPath } from "@/features/config/domain/json-path";
 import { LIMITS } from "@/features/config/domain/limits";
 import { parseConfig } from "@/features/config/domain/parse-config";
 import { LOADERS } from "@/features/widgets/components/registry";
 import type { WidgetType } from "@/features/widgets/domain/types";
+import { accentStyle } from "@/lib/accent";
 import { CONTENT_SECURITY_POLICY } from "@/lib/csp";
+import nextConfig from "../../next.config";
 import messages from "../../messages/en.json";
 
 /** Content that comes from a repository or a source is hostile until proven otherwise (docs/scope.md, threat table). */
@@ -64,23 +66,38 @@ describe("threat: XSS", () => {
     data: BAD_URLS.map((url, i) => ({ key: `#${i}`, title: x, state: x, by: x, url, at: x })),
   });
 
+  /** Server rendering, as the hub does it: this is the HTML a browser parses. */
+  const show = (type: string, widget: unknown, data: unknown) => {
+    const Component = components.get(type) as React.ComponentType<{ widget: unknown; data: unknown }>;
+    return browserView(
+      renderToString(
+        <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+          <Component widget={widget} data={data} />
+        </NextIntlClientProvider>,
+      ),
+    );
+  };
+  const expectInert = (seen: ReturnType<typeof browserView>, links: string[] = []) => {
+    expect([...seen.injected].map((el) => el.outerHTML)).toEqual([]);
+    expect(seen.handlers).toEqual([]);
+    expect(seen.urls.filter((url) => !/^https:\/\/github\.com\//.test(url) && !links.includes(url))).toEqual([]);
+    expect(seen.styles).not.toContain("display: none");
+  };
+
   it.each(Object.keys(LOADERS) as WidgetType[])("the %s widget renders hostile source values as text", (type) => {
     for (const payload of SCRIPTS) {
       // Short labels are cut: keep the payload whole where a widget cuts at 64 characters.
       expect(payload.length).toBeLessThanOrEqual(64);
       const { widget, data } = fixtures[type](payload);
-      const Component = components.get(type) as React.ComponentType<{ widget: unknown; data: unknown }>;
-      // Server rendering, as the hub does it: this is the HTML a browser parses.
-      const html = renderToString(
-        <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
-          <Component widget={widget} data={data} />
-        </NextIntlClientProvider>,
-      );
-      const seen = browserView(html);
-      expect([...seen.injected].map((el) => el.outerHTML)).toEqual([]);
-      expect(seen.handlers).toEqual([]);
-      expect(seen.urls.filter((url) => !/^https:\/\/github\.com\//.test(url))).toEqual([]);
-      expect(seen.styles).not.toContain("display: none");
+      expectInert(show(type, widget, data));
+    }
+  });
+
+  it("renders the Markdown written in the config itself, images and raw HTML included, as text", () => {
+    for (const payload of SCRIPTS) {
+      const content = [payload, `![${payload}](https://evil.test/p.png)`, "![x](javascript:alert(1))", `<a href="javascript:alert(1)">${payload}</a>`, `[${payload}](javascript:alert(1))`].join("\n\n");
+      // `![x](https://…)` is not an image here: the `!` stays text and the rest is the one plain link a note may hold.
+      expectInert(show("markdown", { type: "markdown", content }, undefined), ["https://evil.test/p.png"]);
     }
   });
 
@@ -89,6 +106,23 @@ describe("threat: XSS", () => {
       expect(CONTENT_SECURITY_POLICY.split("; ")).toContain(directive);
     }
     expect(CONTENT_SECURITY_POLICY).not.toMatch(/\*|unsafe-eval|https?:/);
+  });
+});
+
+describe("threat: XSS, in what the repository styles and the server sends", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("takes nothing but a plain #rrggbb from a project's color, so no CSS comes from a repository", () => {
+    for (const color of [...SCRIPTS, "red", "url(https://evil.test/x)", "#fff", "#12345678", "#7c3aed; background: url(//evil.test)", "var(--x)", "expression(alert(1))", ""]) {
+      expect(accentStyle(color)).toBeUndefined();
+    }
+    expect(accentStyle("#7c3aed")).toMatchObject({ "--primary": "#7c3aed" });
+  });
+
+  it("sends the content security policy on every page of a production build", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const rules = await nextConfig.headers?.();
+    expect(rules).toEqual([{ source: "/:path*", headers: [{ key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY }] }]);
   });
 });
 
@@ -129,6 +163,15 @@ describe("threat: Malicious config", () => {
   ])("refuses a __proto__ key %s, and pollutes nothing", (_, text) => {
     expect(codes(text)).toEqual(["config_forbidden_key"]);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it("refuses more sources or widgets than the limits", () => {
+    const sources = Array.from({ length: LIMITS.maxSources + 1 }, (_, i) => `  s${i}: {url: 'https://x.test/a'}\n`).join("");
+    expect(codes(yml(`sources:\n${sources}${PAGE}`))).toEqual(["config_limit_exceeded"]);
+    const widgets = (n: number) => Array.from({ length: n }, () => "      - {type: markdown, content: x}\n").join("");
+    const page = (id: string, n: number) => `  - id: ${id}\n    title: Main\n    widgets:\n${widgets(n)}`;
+    expect(codes(yml(`pages:\n${page("a", LIMITS.maxWidgets + 1)}`))).toEqual(["config_invalid_value"]);
+    expect(codes(yml(`pages:\n${page("a", LIMITS.maxWidgets / 2 + 1)}${page("b", LIMITS.maxWidgets / 2)}`))).toEqual(["config_limit_exceeded"]);
   });
 
   it("refuses unknown fields and custom YAML tags", () => {
