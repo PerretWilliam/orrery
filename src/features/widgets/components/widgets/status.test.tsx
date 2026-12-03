@@ -16,6 +16,12 @@ describe("Status", () => {
     show({ s: value });
     expect(screen.getByRole("status")).toHaveTextContent(label);
   });
+  it("says what the source answered, as text, and nothing for an answer that is not a plain value", () => {
+    show({ s: "<b>slow</b>" });
+    expect(screen.getByText("The source says “<b>slow</b>”")).toBeInTheDocument();
+    show({ s: { state: "ok" } });
+    expect(screen.getAllByText(/The source says/)).toHaveLength(1);
+  });
   it("shows the title from the file, as text", () => {
     show({ s: "ok" }, "<i>API</i>");
     expect(screen.getByText("<i>API</i>")).toBeInTheDocument();

@@ -76,7 +76,7 @@ A widget that failed is a card with a `destructive` outline and wash, an icon, t
 
 ## Lists
 
-On its own page a GitHub list fills the window and never makes the page scroll: it asks for 50 entries, whatever its `limit`, and shows the rows that fit, with their count and the page controls under them. In a grid, the card scrolls.
+No table scrolls: tables and GitHub lists page instead, ten rows at a time in a grid. On its own page a GitHub list fills the window and never makes the page scroll: it asks for 50 entries, whatever its `limit`, and shows the rows that fit. A widget never changes size as it is used: on its last page, or while a search narrows it, a table keeps the height of a full page and its page controls. Scroll bars, where there are any, are thin and in the app's colours.
 
 ## Feedback
 

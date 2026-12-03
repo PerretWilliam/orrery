@@ -18,8 +18,8 @@ describe("Markdown", () => {
       content: "# Big\n\ntext **bold** *em* `code` [site](https://example.com)\n\n- one\n- two\n\n1. first\n\n> quote\n\n---\n\n```\nraw\n```\n\n### Small",
     });
     expect(screen.getByText("Notes")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Big", level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Small", level: 3 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Big", level: 3 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Small", level: 5 })).toBeInTheDocument();
     expect(container.querySelector("strong")).toHaveTextContent("bold");
     expect(container.querySelector("em")).toHaveTextContent("em");
     expect(container.querySelector("p code")).toHaveTextContent("code");
