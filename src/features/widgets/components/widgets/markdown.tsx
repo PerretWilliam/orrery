@@ -15,32 +15,44 @@ const inlines = (nodes: readonly Inline[]): ReactNode =>
       case "em":
         return <em key={index}>{inlines(node.children)}</em>;
       case "code":
-        return <code key={index} className="rounded bg-muted px-1">{node.text}</code>;
+        return <code key={index} className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[0.85em]">{node.text}</code>;
       case "link":
         return (
-          <a key={index} href={node.href} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-2">
+          <a key={index} href={node.href} target="_blank" rel="noopener noreferrer nofollow" className="font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary">
             {inlines(node.children)}
           </a>
         );
     }
   });
 
-const HEADINGS = ["h1", "h2", "h3", "h4", "h5", "h6"] as const;
+/** The page has its h1 and its sections their h2: a note's headings come below them, smallest last. */
+const HEADINGS = [
+  { tag: "h3", className: "text-base font-semibold tracking-tight" },
+  { tag: "h4", className: "text-sm font-semibold" },
+  { tag: "h5", className: "text-sm font-medium" },
+  { tag: "h6", className: "text-sm font-medium" },
+  { tag: "h6", className: "text-sm font-medium" },
+  { tag: "h6", className: "text-sm font-medium" },
+] as const;
 
 function block(node: Block, index: number): ReactNode {
   switch (node.type) {
     case "heading": {
-      const Tag = HEADINGS[node.level - 1];
-      return <Tag key={index} className="font-semibold">{inlines(node.children)}</Tag>;
+      const { tag: Tag, className } = HEADINGS[node.level - 1];
+      return (
+        <Tag key={index} className={`${className} not-first:mt-2`}>
+          {inlines(node.children)}
+        </Tag>
+      );
     }
     case "paragraph":
-      return <p key={index}>{inlines(node.children)}</p>;
+      return <p key={index} className="leading-relaxed">{inlines(node.children)}</p>;
     case "quote":
-      return <blockquote key={index} className="border-l-2 pl-3 text-muted-foreground">{inlines(node.children)}</blockquote>;
+      return <blockquote key={index} className="rounded-r-md border-l-2 border-primary/50 bg-muted/50 py-1.5 pl-3 text-muted-foreground">{inlines(node.children)}</blockquote>;
     case "list": {
       const Tag = node.ordered ? "ol" : "ul";
       return (
-        <Tag key={index} className={node.ordered ? "list-decimal pl-5" : "list-disc pl-5"}>
+        <Tag key={index} className={`${node.ordered ? "list-decimal" : "list-disc"} flex flex-col gap-1 pl-5 marker:text-muted-foreground`}>
           {node.items.map((item, at) => (
             <li key={at}>{inlines(item)}</li>
           ))}
@@ -48,9 +60,13 @@ function block(node: Block, index: number): ReactNode {
       );
     }
     case "code":
-      return <pre key={index} className="overflow-x-auto rounded bg-muted p-2 text-xs"><code>{node.text}</code></pre>;
+      return (
+        <pre key={index} className="overflow-x-auto rounded-lg border bg-muted/60 px-3 py-2 font-mono text-xs leading-relaxed">
+          <code>{node.text}</code>
+        </pre>
+      );
     case "rule":
-      return <hr key={index} />;
+      return <hr key={index} className="my-1" />;
   }
 }
 
@@ -60,13 +76,13 @@ export default function Markdown({ widget, data }: WidgetProps<"markdown">) {
   const blocks = typeof found === "string" ? parseMarkdown(found) : [];
   if (blocks.length === 0) return <WidgetEmpty title={widget.title} />;
   return (
-    <Card className="h-full overflow-auto md:[contain:size]">
+    <Card className="h-full">
       {widget.title ? (
         <CardHeader>
           <CardTitle>{widget.title}</CardTitle>
         </CardHeader>
       ) : null}
-      <CardContent className="flex flex-col gap-2 text-sm">{blocks.map(block)}</CardContent>
+      <CardContent className="flex flex-col gap-3 text-sm">{blocks.map(block)}</CardContent>
     </Card>
   );
 }

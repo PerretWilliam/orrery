@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import messages from "../../../../../messages/en.json";
 import TableWidget from "./table";
 
-// jsdom has no layout: give every element the size of a 384px-high viewport so the virtual list has a window.
+// jsdom has no layout: give every element a size.
 beforeAll(() => {
   globalThis.ResizeObserver ??= class {
     observe() {}
@@ -76,18 +76,31 @@ describe("Table widget", () => {
     show({ searchable: false }, { rows });
     expect(screen.queryByRole("searchbox")).toBeNull();
   });
-  it("draws only the rows in view for thousands of rows, with spacer rows keeping the scroll size", () => {
-    const many = Array.from({ length: 5000 }, (_, i) => ({ name: `p${i}`, score: i }));
-    const { container } = show({}, { rows: many });
-    expect(screen.getAllByRole("row").length).toBeLessThan(40);
-    expect(screen.getByText("p0")).toBeInTheDocument();
-    expect(screen.getByText("5,000 rows")).toBeInTheDocument();
-    const scroller = container.querySelector(".overflow-y-auto") as HTMLElement;
-    scroller.scrollTop = 4000; // row 100
-    fireEvent.scroll(scroller);
-    expect(screen.queryByText("p0")).toBeNull();
-    expect(screen.getByText("p100")).toBeInTheDocument();
-    expect(screen.getAllByRole("row").length).toBeLessThan(40);
+  it("pages by ten, and keeps its height on the last page and while a search narrows it", () => {
+    const many = Array.from({ length: 25 }, (_, i) => ({ name: `p${i}`, score: i }));
+    show({}, { rows: many });
+    const height = () => screen.getAllByRole("row", { hidden: true }).length;
+    expect(names()).toHaveLength(10);
+    expect(height()).toBe(11);
+    expect(screen.getByText("25 rows")).toBeInTheDocument();
+    expect(screen.getByText("Page 1 of 3")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByText("Page 3 of 3")).toBeInTheDocument();
+    expect(names()).toEqual(["p20", "p21", "p22", "p23", "p24"]);
+    expect(height()).toBe(11);
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
+    expect(screen.getByText("Page 2 of 3")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search rows" }), { target: { value: "zzz" } });
+    expect(screen.getByText("Page 1 of 1")).toBeInTheDocument();
+    expect(height()).toBe(11);
+  });
+  it("has no pager, nor blank rows, when everything fits on a page", () => {
+    show({}, { rows });
+    expect(screen.queryByText(/^Page /)).toBeNull();
+    expect(screen.getAllByRole("row", { hidden: true })).toHaveLength(4);
   });
   it("shows text as is in a number column, and nothing for a missing value", () => {
     show({}, { rows: [{ name: "Zed", score: "n/a" }] });

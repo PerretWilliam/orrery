@@ -117,6 +117,7 @@
     "noMatch": "No row matches your search.",
     "rows": "{count, plural, one {# row} other {# rows}}",
     "page": "Page {page} of {pages}",
+    "reported": "The source says “{value}”",
     "previousPage": "Previous page",
     "nextPage": "Next page",
     "sortBy": "Sort by {column}",

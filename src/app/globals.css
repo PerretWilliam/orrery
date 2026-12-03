@@ -143,6 +143,9 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    /* Thin and in the app's colours, on the surface it scrolls over. */
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent) transparent;
   }
   body {
     @apply bg-background text-foreground;

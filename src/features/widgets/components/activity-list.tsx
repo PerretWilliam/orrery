@@ -1,48 +1,25 @@
 "use client";
 
-import { createColumnHelper, createPaginatedRowModel, rowPaginationFeature, tableFeatures, useTable } from "@tanstack/react-table";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { createColumnHelper, useTable } from "@tanstack/react-table";
 import { useFormatter, useTranslations } from "next-intl";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import type { ActivityItem } from "@/features/repos/domain/activity";
 import { activityItems, isKnownState, safeGithubUrl, toneOf, type Tone } from "../domain/activity";
 import { words } from "../domain/words";
-import { SortHead, TableSearch, tableConfig } from "./data-table";
+import { BlankRows, GRID_PAGE_SIZE, Pager, pagerOf, SortHead, TableSearch, tableConfig, useRowsThatFit } from "./data-table";
 import { WidgetEmpty } from "./widget-states";
 
 const BADGE = { success: "success", warning: "warning", destructive: "destructive", done: "secondary", ended: "ended", info: "info" } as const satisfies Record<Tone, string>;
 /** The title takes the room left; author and date give way in a narrow card. */
 const CELL = { title: "w-full max-w-0 truncate", by: "hidden @xl:table-cell", at: "hidden @md:table-cell", state: "" };
 const LABELS = { title: "columns.title", by: "columns.author", at: "columns.updated", state: "columns.state" } as const;
-const listConfig = tableFeatures({ ...tableConfig, rowPaginationFeature, paginatedRowModel: createPaginatedRowModel() });
-const helper = createColumnHelper<typeof listConfig, ActivityItem>();
+const helper = createColumnHelper<typeof tableConfig, ActivityItem>();
 
 /**
- * On a list's own page, pages the table by the number of rows its box shows without scrolling, and says so. In a grid it
- * does nothing: every row is there and the card scrolls. The box must not take its height from its rows.
- */
-function useRowsThatFit(box: HTMLElement | null, setPageSize: (size: number) => void) {
-  const [paged, setPaged] = useState(false);
-  useEffect(() => {
-    if (!box?.closest('[data-layout="single"]')) return;
-    const observer = new ResizeObserver(() => {
-      if (!box.clientHeight) return; // a page that was left is hidden: it keeps its size
-      const [head, row] = ["thead", "tbody tr"].map((part) => box.querySelector(part)!.getBoundingClientRect().height);
-      setPageSize(Math.max(1, Math.floor((box.clientHeight - head) / row)));
-      setPaged(true);
-    });
-    observer.observe(box);
-    return () => observer.disconnect();
-  }, [box, setPageSize]);
-  return paged;
-}
-
-/**
- * The table every GitHub widget shows, sortable and searchable, and paged on its own page. All of it is text; the link
+ * The table every GitHub widget shows, sortable, searchable and paged: by ten in a grid, by what fits on its own page. All of it is text; the link
  * only on github.com.
  */
 export function ActivityList({ title, data }: { title: string | undefined; data: unknown }) {
@@ -93,19 +70,17 @@ export function ActivityList({ title, data }: { title: string | undefined; data:
     [format, t],
   );
   const table = useTable({
-    features: listConfig,
+    features: tableConfig,
     columns,
     data: items,
     globalFilterFn: "includesString",
     getColumnCanGlobalFilter: () => true,
-    initialState: { pagination: { pageIndex: 0, pageSize: Number.MAX_SAFE_INTEGER } },
+    initialState: { pagination: { pageIndex: 0, pageSize: GRID_PAGE_SIZE } },
   });
   const [box, setBox] = useState<HTMLDivElement | null>(null);
-  const paged = useRowsThatFit(box, table.setPageSize);
+  useRowsThatFit(box, table.setPageSize);
   if (items.length === 0) return <WidgetEmpty title={title} />;
   const rows = table.getRowModel().rows;
-  const pages = table.getPageCount();
-  const count = <p className="text-sm text-muted-foreground">{t("rows", { count: table.getPrePaginatedRowModel().rows.length })}</p>;
   return (
     <Card className="h-full">
       <CardHeader>
@@ -116,12 +91,13 @@ export function ActivityList({ title, data }: { title: string | undefined; data:
             onChange={(value) => {
               setSearch(value);
               table.setGlobalFilter(value);
+                table.setPageIndex(0); // what matches starts on the first page
             }}
           />
-          {paged ? null : count}
+          <p className="text-sm text-muted-foreground">{t("rows", { count: table.getPrePaginatedRowModel().rows.length })}</p>
         </div>
       </CardHeader>
-      <CardContent ref={setBox} className="@container min-h-0 flex-1 overflow-auto in-data-[layout=single]:[contain:size] md:in-data-[layout=grid]:[contain:size]">
+      <CardContent ref={setBox} className="@container min-h-0 flex-1 overflow-auto in-data-[layout=single]:[contain:size]">
         <Table>
           <TableHeader>
             <TableRow>
@@ -138,7 +114,7 @@ export function ActivityList({ title, data }: { title: string | undefined; data:
           </TableHeader>
           <TableBody>
             {rows.length === 0 ? (
-              <TableRow>
+              <TableRow className="h-10">
                 <TableCell colSpan={4} className="text-muted-foreground">
                   {t("noMatch")}
                 </TableCell>
@@ -154,25 +130,13 @@ export function ActivityList({ title, data }: { title: string | undefined; data:
                 </TableRow>
               ))
             )}
+            <BlankRows table={table} span={4} />
           </TableBody>
         </Table>
       </CardContent>
-      {paged ? (
-        <CardContent className="flex min-h-7 items-center justify-between gap-2">
-          {count}
-          {pages > 1 ? (
-            <div className="flex items-center gap-2">
-              <p className="text-sm text-muted-foreground tabular-nums">{t("page", { page: table.state.pagination.pageIndex + 1, pages })}</p>
-              <Button variant="outline" size="icon-sm" aria-label={t("previousPage")} disabled={!table.getCanPreviousPage()} onClick={() => table.previousPage()}>
-                <ChevronLeft aria-hidden />
-              </Button>
-              <Button variant="outline" size="icon-sm" aria-label={t("nextPage")} disabled={!table.getCanNextPage()} onClick={() => table.nextPage()}>
-                <ChevronRight aria-hidden />
-              </Button>
-            </div>
-          ) : null}
-        </CardContent>
-      ) : null}
+      <CardContent className="empty:hidden">
+        <Pager {...pagerOf(table)} />
+      </CardContent>
     </Card>
   );
 }
